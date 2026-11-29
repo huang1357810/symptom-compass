@@ -1409,6 +1409,7 @@ const SYMPTOMS = {
   itch:{label:'瘙痒',group:'皮肤'},
   hives:{label:'风团',group:'皮肤'},
   dry_skin:{label:'皮肤干燥脱屑',group:'皮肤'},
+  interdigital_itch:{label:'趾缝瘙痒、脱皮',group:'皮肤'},
   blister:{label:'水疱',group:'皮肤'},
 
   /* 骨骼肌肉 */
@@ -1845,7 +1846,7 @@ const CONDITIONS = [
   {
     id:'tinea_pedis', refs:[{title:'中国手癣和足癣诊疗指南（2017修订版）', org:'中华医学会皮肤性病学分会', year:2017, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'足癣 / 皮肤真菌感染', dept:'皮肤科', tag:'',
     summary:'趾间或足底脱屑、瘙痒、水疱，潮湿闷热环境易发，具有传染性。',
-    symptoms:{itch:1, dry_skin:0.8, rash:0.7, blister:0.3},
+    symptoms:{itch:1, dry_skin:0.8, rash:0.7, blister:0.3, interdigital_itch:0.4},
     core:['itch','dry_skin'],
     typicalDays:[14,28],
     care:['保持足部干燥，洗脚后擦干趾缝','穿透气鞋袜，袜子每天更换','不与他人共用拖鞋、毛巾、指甲刀','症状消失后继续用药 1 周，防止复发'],
@@ -2187,7 +2188,7 @@ const BODY_PARTS = [
   },
   {
     id: 'foot', label: '小腿、足', view: 'front',
-    groups: [{ name: '小腿、足', ids: ['joint_pain', 'numbness', 'hand_foot_rash', 'myalgia'] }]
+    groups: [{ name: '小腿、足', ids: ['joint_pain', 'numbness', 'hand_foot_rash', 'interdigital_itch', 'myalgia'] }]
   },
   {
     id: 'back', label: '上背', view: 'back',
@@ -2426,6 +2427,7 @@ const SYMPTOM_ALIASES = {
   itch: ['瘙痒', '皮肤痒', '身上痒', '发痒', '痒得厉害'],
   hives: ['风团', '荨麻疹', '风疙瘩', '起风包'],
   dry_skin: ['皮肤干燥', '脱皮', '脱屑', '皮肤干'],
+  interdigital_itch: ['脚趾缝痒', '趾缝痒', '脚缝痒', '脚趾间痒', '脚趾缝脱皮'],
   blister: ['水疱', '水泡', '起泡', '小水泡', '疱疹'],
 
   /* 骨骼肌肉 */
