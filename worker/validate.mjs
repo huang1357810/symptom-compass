@@ -1,6 +1,8 @@
 /**
- * 请求参数白名单与数值 clamp（纯函数，便于单测）
- * 约束：不读取 env 密钥、不回显原始 body、非法参数只返回错误对象
+ * 请求参数白名单与数值 clamp（纯函数，便于单测）。
+ * 约束：不读取 env 密钥、不回显原始 body。
+ * 两类处理要分清：messages / model 非法 → 返回 400；
+ * temperature / max_tokens 越界 → 收敛到边界值，不报错。
  */
 
 export const ALLOWED_MODELS = ['qwen-plus', 'qwen-vl-max', 'qwen-vl-plus', 'deepseek-chat', 'qwen-turbo'];
