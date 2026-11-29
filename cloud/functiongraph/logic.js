@@ -44,6 +44,7 @@ const SYMPTOMS = {
   facial_pain:{label:'面部压痛',group:'头面'},
   toothache:{label:'牙痛',group:'头面'},
   ear_pain:{label:'耳痛',group:'头面'},
+  ear_fullness:{label:'耳闷、耳堵感',group:'头面'},
   tinnitus:{label:'耳鸣',group:'头面'},
   hearing_loss:{label:'听力下降',group:'头面'},
   eye_itch:{label:'眼痒',group:'头面'},
@@ -408,7 +409,7 @@ const CONDITIONS = [
   {
     id:'otitis', refs:[{title:'儿童急性中耳炎诊疗——临床实践指南（2015年制定）', org:'中华医学会耳鼻咽喉头颈外科学分会', year:2015, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'急性中耳炎', dept:'耳鼻喉科', tag:'儿童多见',
     summary:'耳痛、听力下降，常继发于感冒，儿童更常见。',
-    symptoms:{ear_pain:1, fever:0.6, hearing_loss:0.5, tinnitus:0.4, headache:0.3},
+    symptoms:{ear_pain:1, fever:0.6, hearing_loss:0.5, tinnitus:0.4, headache:0.3, ear_fullness:0.3},
     core:['ear_pain'],
     typicalDays:[3,14],
     care:['以止痛为主，多数可自行缓解','避免耳朵进水','不要自行掏耳或滴入药物','感冒时正确擤鼻，避免用力过猛'],
@@ -834,7 +835,7 @@ const BODY_PARTS = [
     groups: [
       { name: '头面', ids: ['headache', 'throbbing_headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
       { name: '眼', ids: ['eye_pain', 'eye_red', 'eye_itch', 'eye_discharge'] },
-      { name: '耳鼻', ids: ['ear_pain', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'nasal_itch', 'smell_loss', 'purulent_discharge'] },
+      { name: '耳鼻', ids: ['ear_pain', 'ear_fullness', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'nasal_itch', 'smell_loss', 'purulent_discharge'] },
       { name: '口腔咽喉', ids: ['sore_throat', 'toothache', 'oral_ulcer', 'dysphagia'] }
     ]
   },
@@ -1060,6 +1061,7 @@ const SYMPTOM_ALIASES = {
   facial_pain: ['面部压痛', '脸疼', '面部胀痛', '眼眶胀痛', '颧骨疼', '脸胀', '脸一按就疼', '一按就疼', '脸上按着疼', '脸颊疼'],
   toothache: ['牙痛', '牙疼', '牙齿疼', '牙齿痛'],
   ear_pain: ['耳痛', '耳朵疼', '耳朵痛'],
+  ear_fullness: ['耳闷', '耳朵闷', '耳堵', '耳朵堵', '耳朵发闷', '耳朵像塞了东西'],
   tinnitus: ['耳鸣', '耳朵嗡嗡', '耳朵响'],
   hearing_loss: ['听力下降', '听不清', '听不见', '耳朵聋'],
   eye_itch: ['眼痒', '眼睛痒', '眼睛发痒', '眼发痒'],
