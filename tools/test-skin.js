@@ -173,11 +173,14 @@ cases.push({
     const start = html.indexOf('function handleSkinFile');
     const end = html.indexOf('async function showResults');
     const fn = start !== -1 && end !== -1 ? html.slice(start, end) : '';
+    /* 默认本地分析；仅当用户勾选「允许 AI 分析」时才触发 runSkinAi（可选外发） */
     return html.indexOf('id="skinFile"') !== -1 &&
       html.indexOf('accept="image/*"') !== -1 &&
       html.indexOf('不做诊断') !== -1 &&
       html.indexOf('不识别病名') !== -1 &&
-      fn.indexOf('fetch(') === -1;
+      html.indexOf('id="skinConsent"') !== -1 &&
+      fn.indexOf("getElementById('skinAllowAi')") !== -1 &&
+      fn.indexOf('runSkinAi(') !== -1;
   }
 });
 

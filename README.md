@@ -48,9 +48,32 @@ Remove-Item Env:LLM_PRICE_PER_1K
 - 回退：把 `LLM_NLU_ENABLED` 设为 `false` 或删除；即使开启，超时/无 key/坏 JSON 也会自动回退本地 `parseSymptoms`，功能不降级。
 - ⚠️ 开启前必须先在 `privacy.html` 说明「你输入的一句话会发送给模型服务商」并取得同意。
 
+## 皮肤 AI 自查（可选）
+
+皮肤照片**默认只在本机**做像素外观分析、不上传。只有同时满足「部署开启灰度」且「用户主动勾选允许 AI 分析」时才调用视觉模型。
+
+- 变量：`SKIN_AI_API_KEY`（secret，未配置时可回落到 `LLM_API_KEY`）、`SKIN_AI_BASE_URL`、`SKIN_AI_MODEL`（默认 `qwen-vl-plus`）
+- 兼容 OpenAI 多模态：百炼 `https://dashscope.aliyuncs.com/compatible-mode/v1`（qwen-vl-plus）、`https://api.openai.com/v1`（gpt-4o）、智谱 `https://open.bigmodel.cn/api/paas/v4`
+- 开关：`wrangler.jsonc` 的 `vars` 加 `"SKIN_AI_ENABLED": "true"`；**默认关闭**
+- 两轮：第一轮提取可见特征 + 1–2 个追问；第二轮结合追问给出可能方向与就医指引；模型只输出 JSON
+- 安全后处理：字段白名单、最多 5 个方向、危险信号自动升级 urgency、过滤推荐性药名/剂量、固定免责声明
+- 失败回退：超时/非 JSON/字段缺失 → 本地外观结论 +「AI 分析暂不可用」；照片质量差先要求重拍
+- 隐私：照片仅在勾选时发送、不落库；撤回方式 = 取消勾选 / 移除照片 / 关闭页面；**开启前必须同步 `privacy.html` 的皮肤照片说明**（当前版本已同步）
+- 不做诊断、不推荐药物、不承诺准确率；结果只用于健康科普与就医指引
+
 > ⚠️ 这是一个科普工具，不是诊断工具。它不能替代医生面诊，也不能用于自我确诊或自行用药决策。
 
 ---
+
+## 对话式自查（Beta）
+
+`site/index.html` 顶部新增一个对话卡片：用户说一句话，模型把话转成结构化症状，再由**本地规则**给出方向与分级。
+
+- 模型只做「听懂 + 追问」，不判红、不定级、不给病名——判定仍走 `scoreConditions` / `flagsFor`
+- 服务端走 `/api/chat` 代理，前端不接触 Key；模型名 `qwen-plus`
+- 急救词（胸痛、呼吸困难、意识不清等）在调用模型前本地拦截，直接提示 120
+- 模型不可用、返回非 JSON、网络异常时，自动回退到本地 `parseSymptoms` 词表
+- 一轮最多 6 次，每次最多新增 3 个症状；识别结果可一键带入下方勾选并打开完整分析
 
 ## 目录结构
 
@@ -258,6 +281,18 @@ const SYMPTOMS = {
 - 同一组症状 10 分钟内重复查看只记一次，历史最多保留 200 条，超出后丢弃最早的
 
 规则常量集中在 `PROFILE_RULES`（`days` / `times` / `careDays`），自测：`node tools/test-profile.js`。
+
+## 慢病随访
+
+`site/chronic.html` 是独立页面，首页右上角「慢病随访」进入，面向高血压 / 2 型糖尿病的长期管理。
+
+- 建档：病种、目标血压 / 血糖、复诊日期、用药
+- 打卡：血压、血糖、体重、服药、症状、备注，可回填过去日期
+- 照片：最多 3 张，压缩后存 IndexedDB，不上传、不随导出
+- 趋势：14 / 30 / 90 天 SVG 折线，异常值标红
+- 提醒：未打卡、复诊倒计时、连续未记录、最近一次危险值
+- 问答：默认本地规则库，可在设置里接 OpenAI 兼容的大模型
+- 数据：`localStorage` 键 `mingbian.chronic.v1`，照片在 IndexedDB `mingbian.chronic.photos`
 
 ## PWA 安装引导
 

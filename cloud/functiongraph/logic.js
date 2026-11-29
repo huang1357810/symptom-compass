@@ -3963,9 +3963,65 @@ function bindEvents(){
   const skinPick = document.getElementById('skinPick');
   const skinFile = document.getElementById('skinFile');
   if (skinPick && skinFile){
-    skinPick.addEventListener('click', () => skinFile.click());
+    skinPick.addEventListener('click', () => {
+      const consent = document.getElementById('skinConsent');
+      if (!consent || !consent.checked){
+        const box = document.getElementById('skinResult');
+        if (box){
+          box.classList.remove('hidden');
+          box.innerHTML = '<p class="sp-note">请先勾选「照片仅用于本次自查，不构成诊断」再上传。</p>';
+        }
+        return;
+      }
+      skinFile.click();
+    });
     skinFile.addEventListener('change', () => handleSkinFile(skinFile.files && skinFile.files[0]));
   }
+
+  /* AI 识图设置：总开关默认关闭；测试连接走本站代理 */
+  const skinAiEnabled = document.getElementById('skinAiEnabled');
+  if (skinAiEnabled){
+    skinAiEnabled.checked = !!skinAiSettings().enabled;
+    skinAiEnabled.addEventListener('change', () => {
+      saveSkinAiSettings({ enabled: skinAiEnabled.checked });
+    });
+  }
+  const skinAiTest = document.getElementById('skinAiTest');
+  if (skinAiTest){
+    skinAiTest.addEventListener('click', async () => {
+      skinAiMsg('测试中…');
+      try {
+        const res = await fetch('/api/skin/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stage: 'analysis', image: 'data:image/jpeg;base64,AAAA', text: '连接测试' }),
+          cache: 'no-store'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) skinAiMsg('连接成功', 'ok');
+        else if (res.status === 503) skinAiMsg('服务端未开启 AI（SKIN_AI_ENABLED）', 'err');
+        else skinAiMsg('连接失败：' + (data.error || res.status), 'err');
+      } catch (e) {
+        skinAiMsg('网络不可达', 'err');
+      }
+    });
+  }
+  const skinAiBox = document.getElementById('skinAiResult');
+  if (skinAiBox){
+    skinAiBox.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-skin-act]') : null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-skin-act');
+      if (act === 'retake'){
+        if (skinFile) skinFile.click();
+      } else if (act === 'local'){
+        skinAiBox.classList.add('hidden');
+        const localBox = document.getElementById('skinResult');
+        if (localBox) localBox.classList.remove('hidden');
+      }
+    });
+  }
+
   const skinClear = document.getElementById('skinClear');
   if (skinClear){
     skinClear.addEventListener('click', () => {
@@ -3975,6 +4031,11 @@ function bindEvents(){
       if (preview){ preview.innerHTML = ''; preview.classList.add('hidden'); }
       const result = document.getElementById('skinResult');
       if (result){ result.innerHTML = ''; result.classList.add('hidden'); }
+      const qBox = document.getElementById('skinQuestions');
+      if (qBox){ qBox.innerHTML = ''; qBox.classList.add('hidden'); }
+      const aiBox = document.getElementById('skinAiResult');
+      if (aiBox){ aiBox.innerHTML = ''; aiBox.classList.add('hidden'); }
+      skinAiState = null;
       skinClear.classList.add('hidden');
       renderSkinSummary();
     });
@@ -4251,6 +4312,20 @@ function handleSkinFile(file){
 
       renderSkinResult();
       renderSkinSummary();
+
+      const allowAi = document.getElementById('skinAllowAi');
+      if (allowAi && allowAi.checked){
+        const longSide = Math.max(img.width, img.height);
+        const bright = features && typeof features.brightness === 'number' ? features.brightness * 255 : null;
+        if (longSide < 640){
+          skinAiMsg('照片太小，请靠近一点重拍', 'err');
+        } else if (bright !== null && (bright < 40 || bright > 225)){
+          skinAiMsg('太暗或太亮，请在自然光下重拍', 'err');
+        } else {
+          if (file.size > 8 * 1024 * 1024) skinAiMsg('照片较大，已压缩后再分析', '');
+          runSkinAi('questions', canvas);
+        }
+      }
     } catch (e){
       if (box){
         box.classList.remove('hidden');
@@ -4268,6 +4343,208 @@ function handleSkinFile(file){
     }
   };
   img.src = url;
+}
+
+/* ---------------- 皮肤 AI 自查（可选，默认不上传） ---------------- */
+const SKIN_AI_VERSION = 'skin-v1';
+const SKIN_AI_DISCLAIMER = '以上为健康科普与就医参考，不构成诊断，具体以皮肤科医生面诊为准。';
+const SKIN_AI_SETTINGS_KEY = 'mingbian.skin.ai.v1';
+const SKIN_EMERGENCY_RE = /(胸痛|胸口痛|呼吸困难|喘不上气|意识不清|昏迷|晕倒)/;
+let skinAiState = null;
+
+function skinAiSettings(){
+  const def = { enabled: false };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SKIN_AI_SETTINGS_KEY) || 'null');
+    return Object.assign({}, def, raw && typeof raw === 'object' ? raw : {});
+  } catch (e) { return def; }
+}
+
+function saveSkinAiSettings(patch){
+  const next = Object.assign({}, skinAiSettings(), patch || {});
+  try { localStorage.setItem(SKIN_AI_SETTINGS_KEY, JSON.stringify(next)); } catch (e) { /* 忽略 */ }
+  return next;
+}
+
+function skinAiMsg(text, cls){
+  const el = document.getElementById('skinAiMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'ac-msg' + (cls ? ' ' + cls : '');
+}
+
+function skinImageData(canvas){
+  const max = 1280;
+  const scale = Math.min(1, max / Math.max(canvas.width, canvas.height));
+  const w = Math.max(1, Math.round(canvas.width * scale));
+  const h = Math.max(1, Math.round(canvas.height * scale));
+  const c2 = document.createElement('canvas');
+  c2.width = w;
+  c2.height = h;
+  c2.getContext('2d').drawImage(canvas, 0, 0, w, h);
+  return c2.toDataURL('image/jpeg', 0.72);
+}
+
+async function skinAiRequest(stage, payload){
+  const res = await fetch('/api/skin/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ stage: stage, promptVersion: SKIN_AI_VERSION }, payload)),
+    cache: 'no-store'
+  });
+  const data = await res.json().catch(function () { return {}; });
+  if (!res.ok || !data.ok || !data.result) return null;
+  return data.result;
+}
+
+async function runSkinAi(stage, canvas, extra){
+  const box = document.getElementById('skinAiResult');
+  const nlu = document.getElementById('nluInput');
+  const text = (nlu && nlu.value || '').trim();
+
+  /* 急救词前置：不发请求，直接提示就医 */
+  if (SKIN_EMERGENCY_RE.test(text)){
+    if (box){
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="ai-card ai-emergency"><p class="ai-title ai-red">请立即就医</p>' +
+        '<p>你描述了需要紧急处理的情况（胸痛 / 呼吸困难 / 意识不清等）。请立即拨打 120 或前往急诊，不要等待 AI 分析。</p></div>';
+    }
+    return;
+  }
+
+  /* 默认关闭：未开启 AI 识图时绝不发请求 */
+  if (!skinAiSettings().enabled){
+    if (box){
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="ai-card">AI 识图未开启（可在「AI 识图设置」中开启）；以下为本机外观结论。</p>';
+    }
+    renderSkinResult();
+    return;
+  }
+
+  if (box){
+    box.classList.remove('hidden');
+    box.innerHTML = '<p class="ai-card">AI 正在分析外观特征…</p>';
+  }
+  const payload = {
+    image: skinImageData(canvas),
+    text: text.slice(0, 300)
+  };
+  if (extra) Object.assign(payload, extra);
+
+  let result = null;
+  try { result = await skinAiRequest(stage, payload); } catch (e) { result = null; }
+  if (!result){
+    if (box) box.innerHTML = '<p class="ai-card ai-urgent">AI 分析暂不可用，以下为本机外观结论；如担心请直接就诊皮肤科。</p>';
+    renderSkinResult();
+    return;
+  }
+  skinAiState = { result: result, canvas: canvas };
+  if (result.stage === 'questions' && result.questions && result.questions.length){
+    renderSkinQuestions(result);
+  } else {
+    renderSkinAiResult(result);
+  }
+}
+
+function renderSkinQuestions(result){
+  const box = document.getElementById('skinQuestions');
+  if (!box) return;
+  box.classList.remove('hidden');
+  const qs = result.questions || [];
+  box.innerHTML = qs.map(function (q, qi) {
+    return '<div class="sq-card" data-qid="' + esc(q.id) + '">' +
+      '<p class="sq-q">' + (qi + 1) + '. ' + esc(q.question) + '</p>' +
+      (q.why ? '<p class="sq-why">' + esc(q.why) + '</p>' : '') +
+      '<div class="sq-opts">' + (q.options || []).map(function (o) {
+        return '<button type="button" class="sq-opt" data-opt="' + esc(o) + '">' + esc(o) + '</button>';
+      }).join('') + '</div>' +
+      '<input class="sq-free" placeholder="也可以补充说明（可选）">' +
+      '</div>';
+  }).join('') + '<button type="button" class="btn primary" id="skinAnswerBtn">提交并查看分析</button>';
+
+  box.querySelectorAll('.sq-opt').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const card = btn.closest('.sq-card');
+      if (!card) return;
+      card.querySelectorAll('.sq-opt').forEach(function (b) { b.classList.toggle('on', b === btn); });
+    });
+  });
+  const submit = document.getElementById('skinAnswerBtn');
+  if (submit) submit.addEventListener('click', submitSkinAnswers);
+}
+
+async function submitSkinAnswers(){
+  const box = document.getElementById('skinQuestions');
+  if (!box || !skinAiState) return;
+  const answers = [];
+  box.querySelectorAll('.sq-card').forEach(function (card) {
+    const qid = card.getAttribute('data-qid');
+    const picked = card.querySelector('.sq-opt.on');
+    const free = card.querySelector('.sq-free');
+    const val = (free && free.value.trim()) || (picked ? picked.getAttribute('data-opt') : '');
+    if (val) answers.push({ id: qid, answer: val });
+  });
+  const canvas = skinAiState.canvas;
+  const features = skinAiState.result.features;
+  box.innerHTML = '';
+  box.classList.add('hidden');
+  await runSkinAi('analysis', canvas, { features: features, answers: answers });
+}
+
+function renderSkinAiResult(result){
+  const box = document.getElementById('skinAiResult');
+  if (!box) return;
+  box.classList.remove('hidden');
+
+  const q = result.image_quality || {};
+  if (q.level === 'poor'){
+    box.innerHTML = '<div class="ai-card ai-urgent"><p class="ai-title">照片质量不足</p>' +
+      '<p>' + esc((q.retake_tips || []).join('；') || '请光线充足、距离 15–30cm、对焦清晰后重拍') + '</p></div>';
+    return;
+  }
+
+  const parts = [];
+  const urgency = result.urgency || {};
+  const level = urgency.level || 'soon';
+  const levelText = {
+    emergency: '立即急诊 / 拨打 120',
+    urgent: '24–48 小时内就诊',
+    soon: '1 周内就诊',
+    routine: '可预约皮肤科常规就诊'
+  }[level] || '建议皮肤科就诊';
+
+  /* 顺序固定：危险信号 → 就医指引 → 鉴别方向 → 免责 */
+  if ((result.red_flags || []).length){
+    parts.push('<div class="ai-card ai-emergency"><p class="ai-title ai-red">需要立刻就医的表现</p>' +
+      '<ul class="ai-list">' + result.red_flags.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>');
+  }
+
+  parts.push('<div class="ai-card ai-' + esc(level) + '"><p class="ai-title">就医指引</p>' +
+    '<p><b>' + esc(levelText) + '</b>' + (urgency.reason ? '：' + esc(urgency.reason) : '') + '</p>' +
+    ((result.actions || []).length
+      ? '<ul class="ai-list">' + result.actions.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+      : '') +
+    '</div>');
+
+  const diffs = result.differential || [];
+  if (diffs.length){
+    parts.push('<div class="ai-card"><p class="ai-title">可能方向（按吻合度）</p><ul class="ai-list">' +
+      diffs.map(function (d) {
+        const fit = { high: '高', medium: '中', low: '低' }[d.fit] || '中';
+        return '<li>' + esc(d.name) + '<span class="ai-pill">吻合度 ' + fit + '</span>' +
+          ((d.support || []).length ? '<br>支持：' + esc(d.support.join('、')) : '') +
+          ((d.against || []).length ? '<br>不支持：' + esc(d.against.join('、')) : '') +
+          (d.must_rule_out ? '<br>最需要排除：是' : '') + '</li>';
+      }).join('') + '</ul></div>');
+  } else {
+    parts.push('<div class="ai-card"><p>未从照片中得到足够信息，请补充描述或重拍皮损部位。</p></div>');
+  }
+
+  parts.push('<p class="sp-note">' + esc(result.disclaimer || SKIN_AI_DISCLAIMER) + '</p>');
+  parts.push('<div class="sp-row"><button type="button" class="btn ghost" data-skin-act="retake">重新拍一张</button>' +
+    '<button type="button" class="btn ghost" data-skin-act="local">改用本地分析</button></div>');
+  box.innerHTML = parts.join('');
 }
 
 async function showResults(){
@@ -4878,3 +5155,274 @@ if (typeof document !== 'undefined'){
 if (typeof module !== 'undefined' && module.exports){
   module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS };
 }
+/* =========================================================
+   对话式自查（Agent v1）
+   模型只做「听懂 + 追问」，判红/定级/排序全部复用现有函数
+   ========================================================= */
+/* AGENT-CORE-START */
+function agentEmergencyHit(text){
+  return /(胸痛|胸口疼|呼吸困难|喘不上气|意识不清|昏迷|抽搐|肢体无力|偏瘫|大出血|说不出话)/.test(String(text || ''));
+}
+
+function agentParseReply(content){
+  var s = String(content || '').trim();
+  if (!s) return null;
+  s = s.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+  var a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  var obj = null;
+  try { obj = JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+  if (!obj || typeof obj !== 'object') return null;
+  var symptoms = Array.isArray(obj.symptoms) ? obj.symptoms.filter(function (x) { return typeof x === 'string'; }) : [];
+  var question = typeof obj.question === 'string' ? obj.question.trim().slice(0, 80) : '';
+  return { symptoms: symptoms, question: question };
+}
+
+function agentPickIds(ids, dict){
+  var out = [];
+  (ids || []).forEach(function (id) {
+    if (dict && Object.prototype.hasOwnProperty.call(dict, id) && out.indexOf(id) < 0) out.push(id);
+  });
+  return out.slice(0, 3);
+}
+
+function agentBuildPrompt(dict){
+  var pairs = Object.keys(dict || {}).map(function (id) { return id + '=' + dict[id].label; }).join('；');
+  return [
+    '你是「明辨康途」的症状采集助手。你只做一件事：把用户的话转成结构化症状，必要时追问一句。',
+    '你不做诊断、不判断病情、不说病名、不建议用药、不评价严重程度。',
+    '可用症状表（id=名称）：' + pairs,
+    '只输出 JSON，不要输出任何其它文字：',
+    '{"symptoms":["症状id"],"question":"要追问的一句话"}',
+    '规则：',
+    '1. symptoms 只能从上面的症状表里选 id，一次最多 3 个，没有就给空数组。',
+    '2. 用户说法模糊时选最接近的 id；完全对不上就不要猜。',
+    '3. question 只问症状（比如多久了、有没有发烧），不超过 40 字；不要问姓名、年龄、性别、住址。',
+    '4. 信息够用就给空 question，不要为了多聊而追问。',
+    '5. 不要输出病名、不要输出"可能是什么病"。'
+  ].join('\n');
+}
+/* AGENT-CORE-END */
+
+(function initAgentCard(){
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  var card = document.getElementById('agentCard');
+  if (!card) return;
+
+  var log = document.getElementById('agentLog');
+  var input = document.getElementById('agentInput');
+  var sendBtn = document.getElementById('agentSend');
+  var resetBtn = document.getElementById('agentReset');
+  /* 单测里 document 是桩，缺这些方法就直接跳过，不能影响主流程 */
+  if (!log || !input || !sendBtn) return;
+  if (typeof log.appendChild !== 'function' || typeof sendBtn.addEventListener !== 'function') return;
+
+  var state = { ids: new Set(), history: [], turns: 0, busy: false };
+  var MAX_TURNS = 6;
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function scrollBottom(){
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function addMsg(kind, html, isHtml){
+    var wrap = document.createElement('div');
+    wrap.className = 'agent-msg ' + kind;
+    wrap.innerHTML = '<div><div class="who">' + (kind === 'user' ? '我' : kind === 'alert' ? '提示' : '助手') +
+      '</div><div class="bubble">' + (isHtml ? html : esc(html)) + '</div></div>';
+    log.appendChild(wrap);
+    scrollBottom();
+    return wrap;
+  }
+
+  function ctx(){
+    return {
+      age: typeof patientAge === 'number' ? patientAge : null,
+      durationDays: (typeof durationDaysFromAnswers === 'function') ? durationDaysFromAnswers() : null
+    };
+  }
+
+  function labelOf(id){
+    return (SYMPTOMS[id] && SYMPTOMS[id].label) || id;
+  }
+
+  function addResult(ids, source){
+    var c = ctx();
+    var results = [];
+    try { results = scoreConditions(Array.from(state.ids), new Set(), c) || []; } catch (e) { results = []; }
+    var flags = [];
+    try { flags = flagsFor(state.ids, c) || []; } catch (e) { flags = []; }
+
+    var html = '';
+    if (ids.length) {
+      html += '<div class="agent-tags">' + ids.map(function (id) {
+        return '<span class="agent-tag">' + esc(labelOf(id)) + '</span>';
+      }).join('') + '</div>';
+    }
+    if (flags.length) {
+      flags.slice(0, 2).forEach(function (f) {
+        html += '<div class="aflag">' + esc(f.title || f.name || '危险信号') + '：' + esc(f.msg || f.message || '建议尽快就医') + '</div>';
+      });
+    }
+    if (results.length) {
+      html += '<div class="agent-result"><div class="arow"><b>可能方向（规则排序）</b></div>';
+      results.slice(0, 3).forEach(function (r) {
+        var g = gradeOf(r.score);
+        html += '<div class="arow">· ' + esc(r.name) + '　' + esc(g[0]) + '　' + Math.round(r.score * 100) + '%</div>';
+      });
+      html += '</div>';
+    } else if (!ids.length) {
+      html += '<div class="arow">还没听出具体症状。</div>';
+    }
+    html += '<div class="agent-go"><button type="button" class="btn ghost agent-open">打开完整分析</button></div>';
+
+    var node = addMsg('bot', html, true);
+    var btn = node.querySelector('.agent-open');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        applyToResults();
+      });
+    }
+    if (source) {
+      var tip = document.createElement('div');
+      tip.className = 'agent-tip';
+      tip.textContent = source;
+      node.querySelector('.bubble').appendChild(tip);
+    }
+    return node;
+  }
+
+  function applyToResults(){
+    try {
+      selected.clear();
+      Object.keys(chipMap).forEach(function (id) {
+        var c = chipMap[id];
+        if (c) { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); }
+      });
+      state.ids.forEach(function (id) {
+        selected.add(id);
+        var c = chipMap[id];
+        if (c) { c.classList.add('on'); c.setAttribute('aria-pressed', 'true'); }
+      });
+      if (typeof updateCount === 'function') updateCount();
+      if (typeof showResults === 'function') showResults();
+      var res = document.getElementById('results');
+      if (res && res.scrollIntoView) setTimeout(function () { res.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+    } catch (e) {}
+  }
+
+  function mergeIds(ids){
+    var added = [];
+    ids.forEach(function (id) {
+      if (!state.ids.has(id)) { state.ids.add(id); added.push(id); }
+    });
+    return added;
+  }
+
+  function localFallback(text, why){
+    var ids = [];
+    try { ids = parseSymptoms(text) || []; } catch (e) { ids = []; }
+    ids = agentPickIds(ids, SYMPTOMS);
+    if (!ids.length) {
+      addMsg('bot', '这句我没听出具体症状。可以换个说法，比如「咳嗽三天，有痰」，或者在下面直接勾选。' + (why ? '\n（' + why + '）' : ''));
+      return;
+    }
+    mergeIds(ids);
+    addResult(ids, why || '以上由本地词表识别，未调用模型。');
+  }
+
+  async function send(){
+    if (state.busy) return;
+    var text = (input.value || '').trim();
+    if (!text) return;
+    if (text.length > 300) text = text.slice(0, 300);
+    input.value = '';
+    addMsg('user', text);
+
+    if (agentEmergencyHit(text)) {
+      addMsg('alert', '你描述的情况可能是急症：请立即拨打 120 或到最近医院急诊，不要等线上结果。');
+      return;
+    }
+
+    if (state.turns >= MAX_TURNS) {
+      addMsg('bot', '我们已经聊了几轮，再问下去帮助不大。建议直接在下面勾选症状，看完整分析。');
+      return;
+    }
+    state.turns += 1;
+    state.busy = true;
+    sendBtn.disabled = true;
+    sendBtn.textContent = '识别中…';
+
+    try {
+      var messages = [{ role: 'system', content: agentBuildPrompt(SYMPTOMS) }]
+        .concat(state.history.slice(-4))
+        .concat([{ role: 'user', content: text }]);
+
+      var resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: messages, model: 'qwen-plus', max_tokens: 300 })
+      });
+      var data = null;
+      try { data = await resp.json(); } catch (e) { data = null; }
+
+      if (!data || !data.ok) {
+        localFallback(text, '模型暂不可用，已改用本地识别。');
+        return;
+      }
+
+      var parsed = agentParseReply(data.content);
+      if (!parsed) {
+        localFallback(text, '模型返回格式异常，已改用本地识别。');
+        return;
+      }
+
+      state.history.push({ role: 'user', content: text });
+      state.history.push({ role: 'assistant', content: data.content.slice(0, 400) });
+
+      var ids = agentPickIds(parsed.symptoms, SYMPTOMS);
+      var added = mergeIds(ids);
+
+      if (parsed.question) addMsg('bot', parsed.question);
+
+      if (!added.length && !parsed.question) {
+        addMsg('bot', '没听出新的症状。可以再补充一句，或者直接在下面勾选。');
+        return;
+      }
+      if (added.length) addResult(added, '');
+    } catch (e) {
+      localFallback(text, '网络异常，已改用本地识别。');
+    } finally {
+      state.busy = false;
+      sendBtn.disabled = false;
+      sendBtn.textContent = '发送';
+    }
+  }
+
+  sendBtn.addEventListener('click', send);
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      state.ids = new Set();
+      state.history = [];
+      state.turns = 0;
+      log.innerHTML = '';
+      greet();
+    });
+  }
+
+  function greet(){
+    addMsg('bot', '你好，我是症状采集助手。用一句话说说哪里不舒服就行，我会帮你整理成症状，再由规则给出方向和分级。\n（不做诊断，也不建议用药）');
+  }
+
+  greet();
+})();
+

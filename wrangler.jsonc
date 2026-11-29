@@ -18,6 +18,8 @@
   // 非敏感变量写在这里，避免 Dashboard 手动添加后被 Git 部署覆盖。
   // LLM_API_KEY 不放这里，用 wrangler secret put LLM_API_KEY 配置。
   "vars": {
+    // OpenAI 兼容地址；LLM_BASE 供通用 /api/chat 代理使用，LLM_BASE_URL 为旧键保留兼容。
+    "LLM_BASE": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "LLM_BASE_URL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "LLM_MODEL": "qwen-plus",
     "LLM_NLU_ENABLED": "true"

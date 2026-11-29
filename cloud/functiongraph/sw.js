@@ -4,10 +4,11 @@
  *   - 静态资源：缓存优先（图标、manifest 这类不常变的）
  *   - /api/ 请求：永不缓存
  */
-const CACHE = 'mingbian-kangtu-v24';
+const CACHE = 'mingbian-kangtu-v27';
 const SHELL = [
   './',
   './index.html',
+  './chronic.html',
   './privacy.html',
   './manifest.webmanifest',
   './icon-192.png',
@@ -58,7 +59,9 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('./index.html').then((hit) => hit || caches.match('./')))
+        .catch(() => caches.match(request)
+          .then((hit) => hit || caches.match('./index.html'))
+          .then((hit) => hit || caches.match('./')))
     );
     return;
   }

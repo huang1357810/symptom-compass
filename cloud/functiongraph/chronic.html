@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>慢病随访 · 明辨康途</title>
+<meta name="description" content="高血压、2 型糖尿病的日常打卡、趋势查看、复诊提醒与问答，数据只存在本机。">
+<meta name="theme-color" content="#0e8f86">
+<style>
+  :root{
+    --teal:#0e8f86; --teal-d:#0b6f68; --ink:#0f2e30; --muted:#5d7b78;
+    --line:#e2eeec; --bg:#f6fbfa; --warn:#d98a2b; --danger:#d9503f; --ok:#2f9e6f;
+    --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink); background:linear-gradient(180deg,#eaf6f4 0,#f7fcfb 340px,#f7fcfb 100%);
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .top{
+    position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px;
+    padding:11px 14px; background:linear-gradient(135deg,#0e8f86,#0b6f68); color:#fff;
+    box-shadow:0 6px 18px rgba(12,74,72,.18);
+  }
+  .top a{color:#fff; text-decoration:none; font-size:13px; opacity:.92; white-space:nowrap}
+  .top h1{flex:1; margin:0; font-size:16.5px; font-weight:600; text-align:center; letter-spacing:.5px}
+  .top button{
+    background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.4); color:#fff;
+    border-radius:999px; padding:6px 12px; font-size:12.5px; cursor:pointer; transition:.15s;
+  }
+  .top button:hover{background:rgba(255,255,255,.28)}
+  .wrap{max-width:720px; margin:0 auto; padding:14px 13px 72px}
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:15px 15px 16px; margin-bottom:13px; box-shadow:0 6px 18px rgba(12,74,72,.05);
+  }
+  .card h2{font-size:15px; margin:0 0 10px; display:flex; align-items:center; gap:8px}
+  .card h2 .dot{width:7px; height:7px; border-radius:50%; background:var(--teal); flex:none}
+  .card h2 .hint{margin-left:auto; font-size:11.5px; color:var(--muted); font-weight:400}
+
+  .banners{display:flex; flex-direction:column; gap:9px; margin-bottom:13px}
+  .banner{
+    border-radius:14px; padding:11px 13px; font-size:13px; border-left:4px solid var(--teal);
+    background:#f2fbf9; color:#185f58;
+  }
+  .banner.warn{background:#fff8ee; border-left-color:var(--warn); color:#8a5a00}
+  .banner.danger{background:#fff2ef; border-left-color:var(--danger); color:#a32e1f; font-weight:600}
+  .banner b{display:block; margin-bottom:1px}
+
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .grid .full{grid-column:1 / -1}
+  @media(max-width:520px){ .grid{grid-template-columns:1fr} }
+
+  label.field{display:block; font-size:12.5px; color:var(--muted); margin-bottom:9px}
+  label.field span{display:block; margin-bottom:4px}
+  input,select,textarea{
+    width:100%; font:inherit; font-size:14px; color:var(--ink); background:#fbfefd;
+    border:1px solid #d7e8e5; border-radius:10px; padding:8px 10px; outline:none; transition:.15s;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--teal); box-shadow:0 0 0 3px rgba(14,143,134,.12); background:#fff}
+  textarea{resize:vertical; min-height:64px}
+  input[type=date]{min-height:38px}
+
+  .btn{
+    font:inherit; font-size:13.5px; font-weight:600; border-radius:10px; border:1px solid transparent;
+    padding:9px 15px; cursor:pointer; transition:.15s;
+  }
+  .btn.primary{background:var(--teal); color:#fff}
+  .btn.primary:hover{background:var(--teal-d)}
+  .btn.ghost{background:#fff; color:var(--teal-d); border-color:#cfe6e2}
+  .btn.ghost:hover{background:#f2fbf9}
+  .btn.small{padding:6px 11px; font-size:12.5px}
+  .row{display:flex; gap:9px; flex-wrap:wrap; align-items:center; margin-top:10px}
+
+  .chips{display:flex; flex-wrap:wrap; gap:7px; margin:2px 0 10px}
+  .chip{
+    font-size:12.5px; padding:5px 11px; border-radius:999px; cursor:pointer;
+    background:#f2fbf9; border:1px solid #d5ece8; color:#1c6e66;
+  }
+  .chip:hover{background:#e6f7f3; border-color:#a9dcd4}
+
+  .check-row{display:flex; align-items:center; gap:8px; font-size:13.5px; margin:2px 0 8px}
+  .check-row input{width:auto; margin:0}
+
+  .stat{display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-top:6px}
+  .stat b{color:var(--ink); font-size:14px}
+
+  svg.chart{width:100%; height:auto; display:block; margin-top:4px}
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:18px 0}
+
+  .photo-grid{display:flex; flex-wrap:wrap; gap:9px; margin-top:2px}
+  .photo-item{position:relative; width:88px; height:88px; border-radius:11px; overflow:hidden; border:1px solid var(--line); background:#f2f9f8}
+  .photo-item img{width:100%; height:100%; object-fit:cover; display:block; cursor:zoom-in}
+  .photo-del{
+    position:absolute; top:3px; right:3px; width:21px; height:21px; border-radius:50%;
+    border:none; background:rgba(8,32,30,.58); color:#fff; font-size:13px; line-height:21px;
+    text-align:center; cursor:pointer; padding:0;
+  }
+  .photo-add{
+    width:88px; height:88px; border-radius:11px; border:1px dashed #b7dcd5; background:#f7fcfb;
+    color:#3f8a81; font-size:12px; cursor:pointer; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:3px; font-family:inherit;
+  }
+  .photo-add:hover{background:#eef8f6; border-color:#8fc9c0}
+  .photo-add b{font-size:19px; line-height:1; font-weight:400}
+  .photo-tip{font-size:11.5px; color:var(--muted); margin-top:6px}
+
+  #chatLog{max-height:320px; overflow-y:auto; padding:4px 2px; margin-bottom:10px}
+  .msg{display:flex; margin:8px 0}
+  .msg .bubble{
+    max-width:88%; padding:9px 12px; border-radius:13px; font-size:13.5px; white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .msg.user{justify-content:flex-end}
+  .msg.user .bubble{background:var(--teal); color:#fff; border-bottom-right-radius:4px}
+  .msg.ai .bubble{background:#f4faf9; border:1px solid #e0efec; border-bottom-left-radius:4px}
+  .msg.sys .bubble{background:#fff8ee; border:1px solid #f3e2c8; color:#7a5200; font-size:12.5px; max-width:100%}
+  .msg .who{font-size:11px; color:var(--muted); margin-bottom:2px}
+  .composer{display:flex; gap:8px; align-items:flex-end}
+  .composer textarea{min-height:46px; max-height:120px; margin:0}
+  .typing{color:var(--muted); font-size:12.5px; padding:4px 2px}
+
+  .modal{
+    position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+    background:rgba(10,40,38,.42); padding:16px;
+  }
+  .modal.on{display:flex}
+  .modal .panel{
+    background:#fff; border-radius:18px; padding:18px; width:100%; max-width:460px;
+    max-height:88vh; overflow-y:auto; box-shadow:0 20px 50px rgba(6,40,38,.25);
+  }
+  .modal h3{margin:0 0 4px; font-size:16px}
+  .modal .sub{font-size:12px; color:var(--muted); margin:0 0 12px}
+  .modal .close{float:right; border:none; background:transparent; font-size:20px; line-height:1; cursor:pointer; color:#7a9995}
+  .note{font-size:11.5px; color:var(--muted); background:#f7fbfa; border:1px solid #e6f1ef; border-radius:10px; padding:8px 10px; margin-top:8px}
+  .danger-text{color:var(--danger)}
+  footer.tips{max-width:720px; margin:0 auto; padding:0 16px 34px; font-size:11.5px; color:var(--muted); line-height:1.7}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a href="./index.html">← 返回首页</a>
+  <h1>慢病随访</h1>
+  <button id="settingsBtn" type="button">设置</button>
+</header>
+
+<main class="wrap">
+
+  <div class="banners" id="banners" aria-live="polite"></div>
+
+  <!-- 建档 -->
+  <section class="card" id="profileCard">
+    <h2><i class="dot"></i>健康档案<span class="hint" id="profileHint">只存本机</span></h2>
+    <div class="grid">
+      <label class="field full"><span>随访病种</span>
+        <select id="disease">
+          <option value="hypertension">高血压</option>
+          <option value="diabetes">2 型糖尿病</option>
+          <option value="both">高血压 + 2 型糖尿病</option>
+        </select>
+      </label>
+      <label class="field"><span>目标收缩压（mmHg）</span><input id="targetSys" type="number" min="80" max="250" inputmode="numeric" placeholder="如 130"></label>
+      <label class="field"><span>目标舒张压（mmHg）</span><input id="targetDia" type="number" min="40" max="150" inputmode="numeric" placeholder="如 80"></label>
+      <label class="field"><span>目标空腹血糖（mmol/L）</span><input id="targetFasting" type="number" min="3" max="20" step="0.1" inputmode="decimal" placeholder="如 7.0"></label>
+      <label class="field"><span>目标餐后 2h 血糖（mmol/L）</span><input id="targetPost" type="number" min="3" max="30" step="0.1" inputmode="decimal" placeholder="如 10.0"></label>
+      <label class="field full"><span>下次复诊日期</span><input id="revisit" type="date"></label>
+      <label class="field full"><span>在用药物（每行一条：名称 + 剂量 + 频次）</span>
+        <textarea id="meds" placeholder="例：氨氯地平 5mg 每天一次&#10;二甲双胍 0.5g 每天两次"></textarea>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="saveProfile" type="button">保存档案</button>
+      <button class="btn ghost small" id="sampleBtn" type="button">填入示例数据</button>
+      <span class="note" id="profileSaved" style="display:none">已保存</span>
+    </div>
+  </section>
+
+  <!-- 打卡 -->
+  <section class="card" id="checkinCard">
+    <h2><i class="dot"></i>今日打卡<span class="hint" id="checkinHint"></span></h2>
+    <div class="grid">
+      <label class="field"><span>日期</span><input id="logDate" type="date"></label>
+      <label class="field"><span>是否按时服药</span>
+        <select id="taken"><option value="1">已按时服药</option><option value="0">漏服 / 未服</option></select>
+      </label>
+      <label class="field"><span>收缩压（mmHg）</span><input id="sys" type="number" min="60" max="260" inputmode="numeric" placeholder="高压"></label>
+      <label class="field"><span>舒张压（mmHg）</span><input id="dia" type="number" min="30" max="160" inputmode="numeric" placeholder="低压"></label>
+      <label class="field"><span>血糖（mmol/L）</span><input id="glucose" type="number" min="1" max="35" step="0.1" inputmode="decimal" placeholder="可留空"></label>
+      <label class="field"><span>血糖类型</span>
+        <select id="glucoseType"><option value="fasting">空腹</option><option value="post">餐后 2 小时</option><option value="random">随机</option></select>
+      </label>
+      <label class="field"><span>体重（kg）</span><input id="weight" type="number" min="20" max="250" step="0.1" inputmode="decimal" placeholder="可留空"></label>
+      <label class="field"><span>不适症状</span>
+        <select id="symptom"><option value="">无</option><option>头晕</option><option>头痛</option><option>心慌</option><option>胸闷</option><option>视物模糊</option><option>水肿</option><option>手脚麻木</option><option>口渴多饮</option><option>多尿</option><option>乏力</option><option>其他</option></select>
+      </label>
+      <label class="field full"><span>备注</span><textarea id="note" placeholder="例：昨晚没睡好 / 今天走了 6000 步"></textarea></label>
+      <div class="field full">
+        <span style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">照片（可选，最多 3 张，只存本机）</span>
+        <div class="photo-grid" id="photoGrid"></div>
+        <input id="photoInput" type="file" accept="image/*" multiple style="display:none">
+        <div class="photo-tip">拍血压计读数、药盒或化验单都行；图片会压缩后存在浏览器里，不上传。</div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn primary" id="saveLog" type="button">保存打卡</button>
+      <button class="btn ghost small" id="delLog" type="button">删除该日记录</button>
+      <span class="note" id="logSaved" style="display:none">已保存</span>
+    </div>
+  </section>
+
+  <!-- 趋势 -->
+  <section class="card" id="trendCard">
+    <h2><i class="dot"></i>趋势<span class="hint">红色 = 需要关注</span></h2>
+    <div class="row" style="margin:0 0 8px">
+      <select id="trendMetric" style="max-width:170px">
+        <option value="bp">血压</option>
+        <option value="glucose">血糖</option>
+        <option value="weight">体重</option>
+      </select>
+      <select id="trendRange" style="max-width:130px">
+        <option value="14">近 14 天</option>
+        <option value="30">近 30 天</option>
+        <option value="90">近 90 天</option>
+      </select>
+    </div>
+    <div id="chartBox"></div>
+    <div class="stat" id="trendStat"></div>
+  </section>
+
+  <!-- 问答 -->
+  <section class="card" id="chatCard">
+    <h2><i class="dot"></i>随访问答<span class="hint" id="chatMode">本地知识库</span></h2>
+    <div class="chips" id="chips">
+      <button class="chip" type="button" data-q="血压 160/100 要不要去医院">血压 160/100 要就医吗</button>
+      <button class="chip" type="button" data-q="低血糖怎么处理">低血糖怎么处理</button>
+      <button class="chip" type="button" data-q="血糖高可以吃水果吗">能吃水果吗</button>
+      <button class="chip" type="button" data-q="能不能自己停药">能自己停药吗</button>
+      <button class="chip" type="button" data-q="在家怎么正确测血压">怎么测血压</button>
+    </div>
+    <div id="chatLog" aria-live="polite"></div>
+    <div class="composer">
+      <textarea id="chatInput" placeholder="问一句，比如：最近早上血压总是偏高怎么办" rows="2"></textarea>
+      <button class="btn primary" id="sendBtn" type="button">发送</button>
+    </div>
+    <div class="note" id="chatNote">回答由 AI 或本地规则生成，仅作健康管理参考，不能替代医生面诊。提问内容会发送到你配置的 API 服务商。</div>
+  </section>
+
+</main>
+
+<footer class="tips">
+  本页用于高血压 / 2 型糖尿病的日常记录与复诊提醒，不提供诊断、处方或调药建议。
+  出现胸痛、呼吸困难、意识模糊，或血压 ≥180/110、血糖 ≥16.7 等情况，请立即就医或拨打 120。
+</footer>
+
+<!-- 设置 -->
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-label="设置">
+  <div class="panel">
+    <button class="close" id="closeSettings" type="button" aria-label="关闭">×</button>
+    <h3>设置</h3>
+    <p class="sub">API Key 只保存在本机浏览器，不会上传到本项目的服务器（本项目也没有服务器）。</p>
+
+    <label class="field"><span>API 地址（OpenAI 兼容）</span>
+      <input id="apiBase" type="text" placeholder="https://api.deepseek.com" spellcheck="false">
+    </label>
+    <label class="field"><span>模型名</span>
+      <input id="apiModel" type="text" placeholder="deepseek-chat" spellcheck="false">
+    </label>
+    <label class="field"><span>API Key</span>
+      <input id="apiKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off">
+    </label>
+    <div class="note">
+      地址填到域名根即可，程序会自动补 <code>/chat/completions</code>；也支持填你自建的代理地址。
+      如果浏览器控制台报 CORS，说明该服务商不允许网页直连，需要换成允许跨域的代理。
+    </div>
+    <div class="row">
+      <button class="btn primary" id="saveSettings" type="button">保存</button>
+      <button class="btn ghost small" id="testApi" type="button">测试连接</button>
+    </div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+
+    <div class="row" style="margin-top:0">
+      <button class="btn ghost small" id="exportBtn" type="button">导出数据（JSON）</button>
+      <button class="btn ghost small" id="exportCsv" type="button">导出记录（CSV）</button>
+      <button class="btn ghost small danger-text" id="clearBtn" type="button">清空全部数据</button>
+    </div>
+    <div class="note">数据只存在这台设备的浏览器里。换设备、清除浏览器数据或点“清空”后无法恢复。照片单独存在 IndexedDB，不随 JSON / CSV 导出。</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'mingbian.chronic.v1';
+
+  var DEFAULT_SETTINGS = { base: 'https://api.deepseek.com', model: 'deepseek-chat', key: '' };
+
+  var state = {
+    profile: null,
+    logs: {},
+    settings: Object.assign({}, DEFAULT_SETTINGS),
+    chat: []
+  };
+
+  /* ---------------- 工具 ---------------- */
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function todayStr(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function addDays(dateStr, n) {
+    var p = dateStr.split('-');
+    var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    d.setDate(d.getDate() + n);
+    return todayStr(d);
+  }
+  function daysBetween(a, b) {
+    var pa = a.split('-'), pb = b.split('-');
+    var da = new Date(+pa[0], +pa[1] - 1, +pa[2]);
+    var db = new Date(+pb[0], +pb[1] - 1, +pb[2]);
+    return Math.round((db - da) / 86400000);
+  }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---------------- 存储 ---------------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      state.profile = o.profile || null;
+      state.logs = (o.logs && typeof o.logs === 'object') ? o.logs : {};
+      state.chat = Array.isArray(o.chat) ? o.chat.slice(-40) : [];
+      if (o.settings) state.settings = Object.assign({}, DEFAULT_SETTINGS, o.settings);
+    } catch (e) { /* 本机数据损坏时忽略，按空数据启动 */ }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        profile: state.profile,
+        logs: state.logs,
+        settings: state.settings,
+        chat: state.chat.slice(-40)
+      }));
+    } catch (e) {
+      alert('本机存储写入失败（可能是隐私模式或空间不足），本次修改不会被保存。');
+    }
+  }
+
+  /* ---------------- 判定规则 ---------------- */
+  // 血压：返回 {level: 'danger'|'warn'|'notice'|'ok', text}
+  function bpLevel(sys, dia) {
+    if (sys == null && dia == null) return { level: 'ok', text: '' };
+    var s = sys == null ? 0 : sys, d = dia == null ? 0 : dia;
+    if (s >= 180 || d >= 110) return { level: 'danger', text: '血压达到危险值（≥180/110），请立即就医或拨打 120。' };
+    if (s >= 160 || d >= 100) return { level: 'warn', text: '血压偏高较多，今天先休息复测，尽快联系医生调整方案。' };
+    if (s >= 140 || d >= 90) return { level: 'notice', text: '血压高于一般目标值，连续几天都这样就该复诊了。' };
+    return { level: 'ok', text: '' };
+  }
+  function glucoseLevel(v, type) {
+    if (v == null) return { level: 'ok', text: '' };
+    if (v < 3.9) return { level: 'danger', text: '低血糖（<3.9），先按 15 克碳水急救并 15 分钟后复测。' };
+    if (v >= 16.7) return { level: 'danger', text: '血糖很高（≥16.7），需警惕高血糖急症，尽快就医。' };
+    if (type === 'fasting' && v >= 7.0) return { level: 'warn', text: '空腹血糖偏高，注意饮食和用药依从性，持续偏高请复诊。' };
+    if (type === 'post' && v >= 11.1) return { level: 'warn', text: '餐后血糖偏高，注意主食量与进餐顺序，持续偏高请复诊。' };
+    if (v >= 13.9) return { level: 'warn', text: '血糖偏高，注意补水，留意有无口渴、多尿、乏力。' };
+    return { level: 'ok', text: '' };
+  }
+  function logOf(dateStr) { return state.logs[dateStr] || null; }
+
+  /* ---------------- 渲染：提示条 ---------------- */
+  function renderBanners() {
+    var box = $('banners');
+    var items = [];
+    var today = todayStr();
+    var hasProfile = !!state.profile;
+
+    if (hasProfile) {
+      var t = logOf(today);
+      if (!t) items.push({ cls: 'warn', title: '今天还没打卡', body: '花 30 秒记一下血压 / 血糖，趋势才有意义。' });
+    }
+
+    // 复诊倒计时
+    if (state.profile && state.profile.revisit) {
+      var left = daysBetween(today, state.profile.revisit);
+      if (left >= 0 && left <= 7) {
+        items.push({
+          cls: left <= 3 ? 'warn' : '',
+          title: left === 0 ? '今天该复诊了' : '距离复诊还有 ' + left + ' 天',
+          body: '复诊日期：' + state.profile.revisit + '，记得带上这段时间的记录。'
+        });
+      } else if (left < 0) {
+        items.push({ cls: 'warn', title: '复诊日期已过 ' + (-left) + ' 天', body: '尽快补一次复诊，或把日期改成新的安排。' });
+      }
+    }
+
+    // 连续未打卡
+    var gapDays = consecutiveMissing(today);
+    if (hasProfile && gapDays >= 3) {
+      items.push({ cls: 'warn', title: '已经 ' + gapDays + ' 天没有记录了', body: '不用补录，今天重新开始就行。' });
+    }
+
+    // 最近一次异常
+    var last = latestLog();
+    if (last) {
+      var bp = bpLevel(last.sys, last.dia);
+      var gl = glucoseLevel(last.glucose, last.glucoseType);
+      if (bp.level === 'danger') items.unshift({ cls: 'danger', title: '最近一次血压 ' + last.sys + '/' + last.dia, body: bp.text });
+      else if (gl.level === 'danger') items.unshift({ cls: 'danger', title: '最近一次血糖 ' + last.glucose + ' mmol/L', body: gl.text });
+    }
+
+    box.innerHTML = items.map(function (it) {
+      return '<div class="banner ' + it.cls + '"><b>' + esc(it.title) + '</b>' + esc(it.body) + '</div>';
+    }).join('');
+  }
+
+  function consecutiveMissing(today) {
+    var n = 0, d = today;
+    while (n < 60) {
+      if (state.logs[d]) break;
+      n++; d = addDays(d, -1);
+    }
+    return n;
+  }
+  function sortedLogs() {
+    return Object.keys(state.logs).sort().map(function (d) { return { date: d, log: state.logs[d] }; });
+  }
+  function latestLog() {
+    var arr = sortedLogs();
+    return arr.length ? arr[arr.length - 1].log : null;
+  }
+
+  /* ---------------- 建档 ---------------- */
+  function fillProfile() {
+    var p = state.profile;
+    if (!p) {
+      $('disease').value = 'hypertension';
+      $('targetSys').value = 130;
+      $('targetDia').value = 80;
+      $('targetFasting').value = 7.0;
+      $('targetPost').value = 10.0;
+      $('revisit').value = '';
+      $('meds').value = '';
+      return;
+    }
+    $('disease').value = p.disease || 'hypertension';
+    $('targetSys').value = p.targetSys || '';
+    $('targetDia').value = p.targetDia || '';
+    $('targetFasting').value = p.targetFasting || '';
+    $('targetPost').value = p.targetPost || '';
+    $('revisit').value = p.revisit || '';
+    $('meds').value = Array.isArray(p.meds) ? p.meds.join('\n') : (p.meds || '');
+  }
+
+  function readProfile() {
+    return {
+      disease: $('disease').value,
+      targetSys: num($('targetSys').value),
+      targetDia: num($('targetDia').value),
+      targetFasting: num($('targetFasting').value),
+      targetPost: num($('targetPost').value),
+      revisit: $('revisit').value || '',
+      meds: $('meds').value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)
+    };
+  }
+
+  $('saveProfile').addEventListener('click', function () {
+    state.profile = readProfile();
+    save();
+    fillProfile();
+    var hint = $('profileSaved');
+    hint.style.display = 'inline';
+    setTimeout(function () { hint.style.display = 'none'; }, 1800);
+    renderBanners();
+    renderTrend();
+  });
+
+  /* ---------------- 打卡 ---------------- */
+  function fillCheckin(dateStr) {
+    var d = dateStr || $('logDate').value || todayStr();
+    $('logDate').value = d;
+    renderPhotos(d);
+    var l = state.logs[d];
+    if (!l) {
+      $('sys').value = ''; $('dia').value = ''; $('glucose').value = '';
+      $('glucoseType').value = 'fasting'; $('weight').value = '';
+      $('taken').value = '1'; $('symptom').value = ''; $('note').value = '';
+      $('checkinHint').textContent = '今天还没记录';
+      return;
+    }
+    $('sys').value = l.sys == null ? '' : l.sys;
+    $('dia').value = l.dia == null ? '' : l.dia;
+    $('glucose').value = l.glucose == null ? '' : l.glucose;
+    $('glucoseType').value = l.glucoseType || 'fasting';
+    $('weight').value = l.weight == null ? '' : l.weight;
+    $('taken').value = l.taken ? '1' : '0';
+    $('symptom').value = l.symptom || '';
+    $('note').value = l.note || '';
+    $('checkinHint').textContent = '已记录';
+  }
+
+  $('logDate').addEventListener('change', function () { fillCheckin(this.value); });
+
+  $('saveLog').addEventListener('click', function () {
+    var d = $('logDate').value || todayStr();
+    if (d > todayStr()) { alert('不能给未来的日期打卡。'); return; }
+    var sys = num($('sys').value), dia = num($('dia').value);
+    if (sys != null && (sys < 60 || sys > 260)) { alert('收缩压看起来不太对，请检查数值。'); return; }
+    if (dia != null && (dia < 30 || dia > 160)) { alert('舒张压看起来不太对，请检查数值。'); return; }
+    if (sys != null && dia != null && sys <= dia) { alert('收缩压应大于舒张压，请检查数值。'); return; }
+
+    state.logs[d] = {
+      sys: sys, dia: dia,
+      glucose: num($('glucose').value),
+      glucoseType: $('glucoseType').value,
+      weight: num($('weight').value),
+      taken: $('taken').value === '1',
+      symptom: $('symptom').value,
+      note: $('note').value.trim(),
+      ts: Date.now()
+    };
+    save();
+    $('logSaved').style.display = 'inline';
+    setTimeout(function () { $('logSaved').style.display = 'none'; }, 1800);
+    renderBanners();
+    renderTrend();
+    fillCheckin(d);
+  });
+
+  $('delLog').addEventListener('click', function () {
+    var d = $('logDate').value || todayStr();
+    if (!state.logs[d]) { alert('这一天还没有记录。'); return; }
+    if (!confirm('删除 ' + d + ' 的记录？')) return;
+    delete state.logs[d];
+    save();
+    fillCheckin(d);
+    renderBanners();
+    renderTrend();
+  });
+
+  /* ---------------- 照片（IndexedDB，只存本机） ---------------- */
+  var PHOTO_DB = 'mingbian.chronic.photos';
+  var photoURLs = [];
+  var MAX_PHOTOS = 3;
+  var dbPromise = null;
+
+  function openPhotoDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持本机图片存储')); return; }
+      var req = indexedDB.open(PHOTO_DB, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('photos')) {
+          var store = db.createObjectStore('photos', { keyPath: 'id' });
+          store.createIndex('date', 'date', { unique: false });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { dbPromise = null; reject(req.error || new Error('图片库打开失败')); };
+    });
+    return dbPromise;
+  }
+
+  function photoTx(mode) {
+    return openPhotoDB().then(function (db) {
+      var tx = db.transaction('photos', mode);
+      return { tx: tx, store: tx.objectStore('photos') };
+    });
+  }
+
+  function photosByDate(date) {
+    return photoTx('readonly').then(function (o) {
+      return new Promise(function (resolve, reject) {
+        var req = o.store.index('date').getAll(date);
+        req.onsuccess = function () { resolve((req.result || []).sort(function (a, b) { return a.ts - b.ts; })); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function putPhoto(rec) {
+    return photoTx('readwrite').then(function (o) {
+      return new Promise(function (resolve, reject) {
+        var req = o.store.put(rec);
+        req.onsuccess = function () { resolve(rec); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function delPhoto(id) {
+    return photoTx('readwrite').then(function (o) {
+      return new Promise(function (resolve, reject) {
+        var req = o.store.delete(id);
+        req.onsuccess = function () { resolve(); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  function clearPhotos() {
+    return photoTx('readwrite').then(function (o) {
+      return new Promise(function (resolve, reject) {
+        var req = o.store.clear();
+        req.onsuccess = function () { resolve(); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+
+  // 压缩：最长边 1280，JPEG 0.72，一般 150~400KB
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) {
+        reject(new Error('不是图片文件')); return;
+      }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          var scale = Math.min(1, 1280 / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (blob) {
+            if (!blob) { reject(new Error('图片压缩失败')); return; }
+            resolve({ blob: blob, w: cw, h: ch });
+          }, 'image/jpeg', 0.72);
+        } catch (e) {
+          URL.revokeObjectURL(url); reject(e);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('图片读取失败（HEIC 格式可能不被支持）'));
+      };
+      img.src = url;
+    });
+  }
+
+  function renderPhotos(date) {
+    var grid = $('photoGrid');
+    photoURLs.forEach(function (u) { URL.revokeObjectURL(u); });
+    photoURLs = [];
+    photosByDate(date).then(function (list) {
+      var html = list.map(function (p) {
+        var u = URL.createObjectURL(p.blob);
+        photoURLs.push(u);
+        return '<div class="photo-item"><img src="' + u + '" alt="打卡照片" data-full="' + u + '">' +
+          '<button class="photo-del" type="button" data-del="' + p.id + '" aria-label="删除照片">×</button></div>';
+      }).join('');
+      if (list.length < MAX_PHOTOS) {
+        html += '<button class="photo-add" id="photoAdd" type="button"><b>＋</b>拍照 / 选择</button>';
+      }
+      grid.innerHTML = html;
+
+      var add = $('photoAdd');
+      if (add) add.addEventListener('click', function () { $('photoInput').click(); });
+      grid.querySelectorAll('[data-del]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('删除这张照片？')) return;
+          delPhoto(b.dataset.del).then(function () { renderPhotos($('logDate').value); });
+        });
+      });
+      grid.querySelectorAll('[data-full]').forEach(function (im) {
+        im.addEventListener('click', function () { window.open(im.dataset.full, '_blank'); });
+      });
+      var hint = $('checkinHint');
+      if (hint && list.length) hint.textContent = '已记录 · ' + list.length + ' 张照片';
+    }).catch(function () {
+      grid.innerHTML = '<div class="photo-tip">这台浏览器不支持本机图片存储，照片功能不可用。</div>';
+    });
+  }
+
+  $('photoInput').addEventListener('change', function () {
+    var date = $('logDate').value || todayStr();
+    var files = Array.prototype.slice.call(this.files || []);
+    this.value = '';
+    if (!files.length) return;
+
+    photosByDate(date).then(function (list) {
+      var room = MAX_PHOTOS - list.length;
+      if (room <= 0) { alert('这一天已经有 3 张照片了，先删一张再加。'); return null; }
+      if (files.length > room) alert('每天最多 3 张，本次只保存前 ' + room + ' 张。');
+      return files.slice(0, room).reduce(function (p, f) {
+        return p.then(function () {
+          return compressImage(f).then(function (r) {
+            return putPhoto({
+              id: date + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+              date: date, blob: r.blob, w: r.w, h: r.h, ts: Date.now()
+            });
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () { renderPhotos(date); })
+      .catch(function (e) { alert('照片保存失败：' + e.message); });
+  });
+
+  /* ---------------- 趋势图 ---------------- */
+  function seriesFor(metric, arr) {
+    if (metric === 'bp') {
+      return [
+        { key: 'sys', label: '收缩压', color: '#d9503f', value: function (l) { return l.sys; }, unit: 'mmHg' },
+        { key: 'dia', label: '舒张压', color: '#0e8f86', value: function (l) { return l.dia; }, unit: 'mmHg' }
+      ];
+    }
+    if (metric === 'glucose') {
+      return [{ key: 'glucose', label: '血糖', color: '#2f6fd0', value: function (l) { return l.glucose; }, unit: 'mmol/L' }];
+    }
+    return [{ key: 'weight', label: '体重', color: '#7a5ac7', value: function (l) { return l.weight; }, unit: 'kg' }];
+  }
+
+  function renderTrend() {
+    var metric = $('trendMetric').value;
+    var days = parseInt($('trendRange').value, 10) || 14;
+    var box = $('chartBox');
+    var stat = $('trendStat');
+
+    var start = addDays(todayStr(), -(days - 1));
+    var arr = sortedLogs().filter(function (x) { return x.date >= start; });
+    var series = seriesFor(metric, arr);
+
+    // 收集所有值
+    var all = [];
+    series.forEach(function (s) {
+      arr.forEach(function (x) { var v = s.value(x.log); if (v != null) all.push(v); });
+    });
+
+    if (!all.length) {
+      box.innerHTML = '<div class="empty">这段时间还没有可画的记录，先打一次卡吧。</div>';
+      stat.innerHTML = '';
+      return;
+    }
+
+    var min = Math.min.apply(null, all), max = Math.max.apply(null, all);
+    if (metric !== 'weight') min = Math.min(min, metric === 'bp' ? (state.profile && state.profile.targetDia) || 60 : 3);
+    var span = max - min;
+    if (span < 1) span = 1;
+    var lo = min - span * 0.18, hi = max + span * 0.18;
+    if (metric === 'bp') { lo = Math.max(30, lo); hi = Math.min(240, hi); }
+    if (metric === 'glucose') { lo = Math.max(1, lo); hi = Math.min(30, hi); }
+
+    var W = 640, H = 230, L = 48, R = W - 14, T = 16, B = H - 26;
+    var n = arr.length;
+    // 横轴按真实日期铺开：中间断档会留空，不会被挤成等间距
+    function xAt(ds) {
+      if (days <= 1) return (L + R) / 2;
+      var off = Math.min(days - 1, Math.max(0, daysBetween(start, ds)));
+      return L + (R - L) * off / (days - 1);
+    }
+    function yAt(v) { return B - (B - T) * (v - lo) / (hi - lo); }
+
+    var svg = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="趋势图">';
+    // 网格
+    for (var g = 0; g <= 4; g++) {
+      var val = lo + (hi - lo) * g / 4;
+      var y = yAt(val);
+      svg += '<line x1="' + L + '" y1="' + y.toFixed(1) + '" x2="' + R + '" y2="' + y.toFixed(1) + '" stroke="#eaf3f1" stroke-width="1"/>';
+      svg += '<text x="' + (L - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#8aa8a4">' + (metric === 'weight' ? val.toFixed(0) : val.toFixed(metric === 'bp' ? 0 : 1)) + '</text>';
+    }
+    // 目标线
+    if (metric === 'bp' && state.profile && state.profile.targetSys) {
+      var ty = yAt(state.profile.targetSys);
+      if (ty >= T && ty <= B) svg += '<line x1="' + L + '" y1="' + ty.toFixed(1) + '" x2="' + R + '" y2="' + ty.toFixed(1) + '" stroke="#9dd4cd" stroke-width="1.2" stroke-dasharray="5 4"/>';
+    }
+    if (metric === 'glucose' && state.profile && state.profile.targetFasting) {
+      var gy = yAt(state.profile.targetFasting);
+      if (gy >= T && gy <= B) svg += '<line x1="' + L + '" y1="' + gy.toFixed(1) + '" x2="' + R + '" y2="' + gy.toFixed(1) + '" stroke="#9dd4cd" stroke-width="1.2" stroke-dasharray="5 4"/>';
+    }
+
+    series.forEach(function (s) {
+      var pts = [];
+      arr.forEach(function (x) {
+        var v = s.value(x.log);
+        if (v != null) pts.push({ x: xAt(x.date), y: yAt(v), v: v });
+      });
+      if (!pts.length) return;
+      if (pts.length > 1) {
+        svg += '<polyline fill="none" stroke="' + s.color + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="' +
+          pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>';
+      }
+      pts.forEach(function (p) {
+        var bad = false;
+        if (s.key === 'sys' || s.key === 'dia') bad = bpLevel(s.key === 'sys' ? p.v : null, s.key === 'dia' ? p.v : null).level === 'danger';
+        if (s.key === 'glucose') bad = glucoseLevel(p.v, 'random').level === 'danger';
+        svg += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (bad ? 4.2 : 3) + '" fill="' + (bad ? '#d9503f' : s.color) + '" stroke="#fff" stroke-width="1.2"/>';
+      });
+    });
+
+    // x 轴首尾日期
+    if (n >= 1) {
+      svg += '<text x="' + L + '" y="' + (H - 8) + '" font-size="9.5" fill="#8aa8a4">' + start.slice(5) + '</text>';
+      svg += '<text x="' + R + '" y="' + (H - 8) + '" text-anchor="end" font-size="9.5" fill="#8aa8a4">' + todayStr().slice(5) + '</text>';
+    }
+    svg += '</svg>';
+    box.innerHTML = svg;
+
+    // 统计
+    var parts = [];
+    series.forEach(function (s) {
+      var vals = arr.map(function (x) { return s.value(x.log); }).filter(function (v) { return v != null; });
+      if (!vals.length) return;
+      var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+      parts.push(s.label + ' 平均 <b>' + avg.toFixed(metric === 'bp' ? 0 : 1) + '</b> ' + s.unit + '（最高 ' + Math.max.apply(null, vals) + '）');
+    });
+    stat.innerHTML = parts.join('　');
+
+    // 图例
+    var legend = series.map(function (s) { return '<span style="color:' + s.color + '">■</span> ' + s.label; }).join('　');
+    stat.innerHTML = '<div style="width:100%">' + legend + '</div>' + stat.innerHTML;
+  }
+
+  $('trendMetric').addEventListener('change', renderTrend);
+  $('trendRange').addEventListener('change', renderTrend);
+
+  /* ---------------- 问答 ---------------- */
+  var SYS_PROMPT = [
+    '你是“明辨康途”的慢病随访助手，服务高血压和 2 型糖尿病患者的日常管理。',
+    '规则：',
+    '1. 不做诊断、不判断病因、不给具体药物剂量或调药方案（如“把氨氯地平加到 10mg”一律拒绝）。',
+    '2. 出现胸痛、呼吸困难、意识模糊、肢体无力、血压≥180/110、血糖≥16.7 或严重低血糖时，第一句就明确提示立即就医或拨打 120。',
+    '3. 回答用中文，分点、口语化，总字数不超过 250 字。',
+    '4. 涉及用药调整，一律建议联系开药医生或药师。',
+    '5. 不确定就直说不知道，并建议就医。',
+    '6. 结尾用一句话提醒：以上为健康管理建议，不能替代医生面诊。'
+  ].join('\n');
+
+  var LOCAL_RULES = [
+    {
+      re: /低血糖|冒冷汗|出冷汗|手抖|心慌|发抖|3\.9/,
+      a: '可能低血糖，按“15 克碳水”处理：\n1. 立刻吃 15g 糖（半杯果汁 / 3 块方糖 / 一勺蜂蜜）；\n2. 15 分钟后复测，仍 <3.9 再补一次；\n3. 缓解后加一份主食，别只吃糖。\n如果出现意识不清、抽搐，立即拨打 120，不要喂食。'
+    },
+    {
+      re: /180|190|200|很高|危险|脑出血|中风/,
+      a: '血压 ≥180/110 属于危险值：\n1. 安静坐下休息 5 分钟复测；\n2. 不要自行加药、不要舌下含服降压药；\n3. 伴头痛、胸闷、说话不清、肢体无力，立即拨打 120；\n4. 没有上述症状但复测仍高，今天就去急诊或联系医生。'
+    },
+    {
+      re: /停药|减药|加药|换药|剂量|能不能停|自己调/,
+      a: '不能自行停药或改剂量。\n1. 降压药、降糖药突然停用可能反弹；\n2. 剂量要按血压 / 血糖记录、肝肾功能由医生调整；\n3. 想调整，带着最近 1~2 周的记录去复诊。\n如果漏服，按医生事先交代的补服规则处理，不要一次吃双倍。'
+    },
+    {
+      re: /吃什么|饮食|盐|主食|水果|米饭|面条|油/,
+      a: '饮食要点：\n1. 盐每天 <5g，少酱油、咸菜、加工肉；\n2. 主食定量，一半换成杂粮，先菜后饭；\n3. 水果选低糖的（苹果、柚子、草莓），两餐之间吃，一次一个拳头大小；\n4. 少喝含糖饮料和果汁。\n具体热量和份量，建议让营养科按体重算一次。'
+    },
+    {
+      re: /运动|锻炼|走路|跑步|健身/,
+      a: '运动建议：\n1. 每周 150 分钟中等强度（快走、骑车），分 5 次；\n2. 餐后 1 小时走 20~30 分钟，对餐后血糖最有用；\n3. 血压 ≥180/110 或血糖 >16.7 时先别运动；\n4. 随身带糖，防止低血糖。\n有心脏病、肾病、视网膜病变的，先问医生能做什么强度。'
+    },
+    {
+      re: /测血压|量血压|测量|血压计|怎么测/,
+      a: '家庭测血压：\n1. 测前静坐 5 分钟，不说话、不憋尿；\n2. 坐姿，背靠椅背，手臂与心脏同高，袖带下缘在肘上 2cm；\n3. 每次测 2 遍，间隔 1 分钟，取平均；\n4. 早（起床后 1 小时内、吃药前）晚各一次，记录下来。\n首诊或调药期连续测 7 天。'
+    },
+    {
+      re: /测血糖|血糖仪|空腹|餐后|怎么测/,
+      a: '测血糖要点：\n1. 空腹指禁食 8 小时以上；餐后 2 小时从第一口饭算起；\n2. 洗手擦干再扎，第一滴血擦掉，用第二滴；\n3. 试纸别受潮、别过期，代码与仪器一致；\n4. 记录时写上“空腹 / 餐后 / 随机”。\n血糖仪和静脉血会有偏差，怀疑不准时带仪器去医院比对。'
+    },
+    {
+      re: /复诊|复查|多久|什么时候去|检查/,
+      a: '复诊节奏参考：\n1. 血压 / 血糖不稳定：2~4 周一次；稳定后 3 个月一次；\n2. 每 3~6 个月查糖化血红蛋白、血脂、肾功能、尿微量白蛋白；\n3. 每年查眼底、足部感觉。\n具体时间以你的医生安排为准，去之前把记录整理好。'
+    },
+    {
+      re: /头晕|头痛|胸闷|心慌|视物模糊|麻木/,
+      a: '出现这些症状，先做两件事：\n1. 立刻测血压和血糖，排除高 / 低血糖和血压过高；\n2. 记录发生时间、持续多久、有没有诱因。\n如果伴说话不清、口角歪斜、一侧肢体无力、胸痛出汗，按急症处理，立即拨打 120。'
+    }
+  ];
+
+  function localAnswer(q) {
+    for (var i = 0; i < LOCAL_RULES.length; i++) {
+      if (LOCAL_RULES[i].re.test(q)) return LOCAL_RULES[i].a;
+    }
+    return '这个问题我暂时没有把握给出可靠答案。\n1. 如果是用药、剂量、检查结果解读，建议直接问开药的医生；\n2. 如果是记录、复诊时间、怎么测，可以换个说法再问我；\n3. 出现胸痛、呼吸困难、意识模糊，立即拨打 120。';
+  }
+
+  function isRedFlag(q) {
+    return /胸痛|胸口疼|呼吸困难|喘不上气|意识不清|昏迷|抽搐|说话不清|口角歪斜|半身无力|偏瘫|大出血/.test(q);
+  }
+
+  function addMsg(role, text) {
+    var log = $('chatLog');
+    var div = document.createElement('div');
+    div.className = 'msg ' + (role === 'user' ? 'user' : role === 'sys' ? 'sys' : 'ai');
+    var who = role === 'user' ? '我' : role === 'sys' ? '提示' : '随访助手';
+    div.innerHTML = '<div><div class="who">' + who + '</div><div class="bubble">' + esc(text) + '</div></div>';
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function renderChat() {
+    var log = $('chatLog');
+    log.innerHTML = '';
+    if (!state.chat.length) {
+      addMsg('ai', '你好，我是慢病随访助手。可以问我：血压/血糖怎么记、饮食运动注意什么、什么情况必须就医。\n（不做诊断、不给用药剂量）');
+    } else {
+      state.chat.forEach(function (m) { addMsg(m.role === 'user' ? 'user' : 'ai', m.content); });
+    }
+    updateChatMode();
+  }
+
+  function updateChatMode() {
+    var has = !!(state.settings.key && state.settings.base);
+    $('chatMode').textContent = has ? '已接大模型' : '本地知识库';
+    $('chatNote').textContent = has
+      ? '回答由所配置的 AI 服务生成，仅作健康管理参考。提问内容会发送到该服务商。'
+      : '当前未配置 API，回答来自本地规则库，不联网。可在右上角“设置”里接入大模型。';
+  }
+
+  function showTyping(on) {
+    var t = $('typing');
+    if (on && !t) {
+      t = document.createElement('div');
+      t.id = 'typing';
+      t.className = 'typing';
+      t.textContent = '正在思考…';
+      $('chatLog').appendChild(t);
+      $('chatLog').scrollTop = $('chatLog').scrollHeight;
+    } else if (!on && t) {
+      t.remove();
+    }
+  }
+
+  function setBusy(b) {
+    $('sendBtn').disabled = b;
+    $('sendBtn').textContent = b ? '发送中' : '发送';
+  }
+
+  async function callLLM(question) {
+    var base = (state.settings.base || '').replace(/\/+$/, '');
+    var url = base + '/chat/completions';
+    var msgs = [{ role: 'system', content: SYS_PROMPT }];
+    state.chat.slice(-6).forEach(function (m) { msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }); });
+    msgs.push({ role: 'user', content: question });
+
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + state.settings.key
+      },
+      body: JSON.stringify({
+        model: state.settings.model || 'deepseek-chat',
+        messages: msgs,
+        temperature: 0.3,
+        max_tokens: 700
+      })
+    });
+    var data = null;
+    try { data = await res.json(); } catch (e) { /* 非 JSON 响应 */ }
+    if (!res.ok) {
+      var msg = (data && data.error && (data.error.message || data.error)) || ('HTTP ' + res.status);
+      throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    }
+    var text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!text) throw new Error('返回内容为空');
+    return text.trim();
+  }
+
+  async function send(question) {
+    question = (question || '').trim();
+    if (!question) return;
+    if (question.length > 500) question = question.slice(0, 500);
+
+    addMsg('user', question);
+    state.chat.push({ role: 'user', content: question });
+    save();
+
+    if (isRedFlag(question)) {
+      var red = '你描述的情况可能是急症，请立即拨打 120 或去最近医院急诊，不要等线上回复。\n在等待救护时保持安静、不要独自驾车。';
+      addMsg('sys', red);
+      state.chat.push({ role: 'assistant', content: red });
+      save();
+      return;
+    }
+
+    var hasKey = !!(state.settings.key && state.settings.base);
+    if (!hasKey) {
+      var local = localAnswer(question);
+      addMsg('ai', local);
+      state.chat.push({ role: 'assistant', content: local });
+      save();
+      return;
+    }
+
+    setBusy(true);
+    showTyping(true);
+    try {
+      var answer = await callLLM(question);
+      showTyping(false);
+      addMsg('ai', answer);
+      state.chat.push({ role: 'assistant', content: answer });
+      save();
+    } catch (e) {
+      showTyping(false);
+      var fallback = localAnswer(question);
+      var tip = '调用失败：' + e.message + '\n可能原因：Key 无效、额度不足、模型名不对，或该服务商不允许网页直连（CORS）。\n下面先用本地知识库回答：\n\n' + fallback;
+      addMsg('sys', tip);
+      state.chat.push({ role: 'assistant', content: fallback });
+      save();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  $('sendBtn').addEventListener('click', function () {
+    var v = $('chatInput').value;
+    $('chatInput').value = '';
+    send(v);
+  });
+  $('chatInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('sendBtn').click(); }
+  });
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip');
+    if (b) send(b.dataset.q);
+  });
+
+  /* ---------------- 设置 ---------------- */
+  function openSettings() {
+    $('apiBase').value = state.settings.base || '';
+    $('apiModel').value = state.settings.model || '';
+    $('apiKey').value = state.settings.key || '';
+    $('settingsModal').classList.add('on');
+  }
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('closeSettings').addEventListener('click', function () { $('settingsModal').classList.remove('on'); });
+  $('settingsModal').addEventListener('click', function (e) {
+    if (e.target === $('settingsModal')) $('settingsModal').classList.remove('on');
+  });
+
+  $('saveSettings').addEventListener('click', function () {
+    state.settings = {
+      base: ($('apiBase').value || '').trim(),
+      model: ($('apiModel').value || '').trim() || 'deepseek-chat',
+      key: ($('apiKey').value || '').trim()
+    };
+    save();
+    updateChatMode();
+    $('settingsModal').classList.remove('on');
+  });
+
+  $('testApi').addEventListener('click', async function () {
+    var btn = $('testApi');
+    var old = btn.textContent;
+    btn.disabled = true; btn.textContent = '测试中…';
+    var bak = state.settings;
+    state.settings = {
+      base: ($('apiBase').value || '').trim(),
+      model: ($('apiModel').value || '').trim() || 'deepseek-chat',
+      key: ($('apiKey').value || '').trim()
+    };
+    try {
+      var r = await callLLM('只回复两个字：可以');
+      alert('连接成功，模型回复：' + r.slice(0, 60));
+    } catch (e) {
+      alert('连接失败：' + e.message);
+    } finally {
+      state.settings = bak;
+      btn.disabled = false; btn.textContent = old;
+    }
+  });
+
+  /* ---------------- 导出 / 清空 ---------------- */
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type || 'application/json;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  $('exportBtn').addEventListener('click', function () {
+    download('慢病随访-' + todayStr() + '.json', JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      profile: state.profile,
+      logs: state.logs
+    }, null, 2));
+  });
+
+  $('exportCsv').addEventListener('click', function () {
+    var rows = [['日期', '收缩压', '舒张压', '血糖', '血糖类型', '体重', '按时服药', '症状', '备注']];
+    sortedLogs().forEach(function (x) {
+      var l = x.log;
+      rows.push([
+        x.date, l.sys == null ? '' : l.sys, l.dia == null ? '' : l.dia,
+        l.glucose == null ? '' : l.glucose, l.glucoseType || '',
+        l.weight == null ? '' : l.weight, l.taken ? '是' : '否',
+        l.symptom || '', (l.note || '').replace(/[\r\n,]/g, ' ')
+      ]);
+    });
+    var csv = '\ufeff' + rows.map(function (r) {
+      return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+    }).join('\r\n');
+    download('慢病随访记录-' + todayStr() + '.csv', csv, 'text/csv;charset=utf-8');
+  });
+
+  $('clearBtn').addEventListener('click', function () {
+    if (!confirm('清空全部档案、记录、照片和对话？此操作不可恢复。')) return;
+    state.profile = null;
+    state.logs = {};
+    state.chat = [];
+    save();
+    clearPhotos().catch(function () { /* 浏览器不支持时忽略 */ });
+    fillProfile();
+    fillCheckin(todayStr());
+    renderBanners();
+    renderTrend();
+    renderChat();
+    $('settingsModal').classList.remove('on');
+  });
+
+  /* ---------------- 示例数据 ---------------- */
+  $('sampleBtn').addEventListener('click', function () {
+    if (Object.keys(state.logs).length && !confirm('已有记录，示例数据会覆盖同一天的记录，继续？')) return;
+    var today = todayStr();
+    var demo = [
+      { d: 13, sys: 156, dia: 96, g: 8.9, gt: 'fasting', w: 78.2, taken: true },
+      { d: 12, sys: 148, dia: 92, g: 7.6, gt: 'fasting', w: 78.0, taken: true },
+      { d: 11, sys: 142, dia: 90, g: 9.8, gt: 'post', w: 77.8, taken: true },
+      { d: 10, sys: 138, dia: 86, g: 7.1, gt: 'fasting', w: 77.9, taken: true },
+      { d: 9, sys: 145, dia: 91, g: 10.6, gt: 'post', w: 77.6, taken: false },
+      { d: 8, sys: 136, dia: 85, g: 6.8, gt: 'fasting', w: 77.5, taken: true },
+      { d: 7, sys: 133, dia: 84, g: 9.2, gt: 'post', w: 77.4, taken: true },
+      { d: 6, sys: 130, dia: 82, g: 6.5, gt: 'fasting', w: 77.2, taken: true },
+      { d: 5, sys: 128, dia: 80, g: 8.8, gt: 'post', w: 77.1, taken: true },
+      { d: 4, sys: 132, dia: 83, g: 6.9, gt: 'fasting', w: 77.0, taken: true },
+      { d: 3, sys: 126, dia: 79, g: 8.1, gt: 'post', w: 76.9, taken: true },
+      { d: 2, sys: 124, dia: 78, g: 6.4, gt: 'fasting', w: 76.8, taken: true },
+      { d: 1, sys: 121, dia: 77, g: 7.8, gt: 'post', w: 76.7, taken: true }
+    ];
+    demo.forEach(function (x) {
+      state.logs[addDays(today, -x.d)] = {
+        sys: x.sys, dia: x.dia, glucose: x.g, glucoseType: x.gt, weight: x.w,
+        taken: x.taken, symptom: '', note: '示例数据', ts: Date.now()
+      };
+    });
+    if (!state.profile) {
+      state.profile = {
+        disease: 'both', targetSys: 130, targetDia: 80, targetFasting: 7.0, targetPost: 10.0,
+        revisit: addDays(today, 5), meds: ['氨氯地平 5mg 每天一次', '二甲双胍 0.5g 每天两次']
+      };
+      fillProfile();
+    }
+    save();
+    fillCheckin(todayStr());
+    renderBanners();
+    renderTrend();
+    alert('已填入近 13 天示例数据，可在“设置”里清空。');
+  });
+
+  /* ---------------- 启动 ---------------- */
+  function init() {
+    load();
+    $('logDate').value = todayStr();
+    $('logDate').max = todayStr();
+    fillProfile();
+    fillCheckin(todayStr());
+    renderBanners();
+    renderTrend();
+    renderChat();
+    updateChatMode();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,8 @@
  *   1. 托管 site/ 下的静态页面（ASSETS 绑定）
  *   2. 接收患者反馈：POST /api/feedback
  *   3. 查看反馈列表：GET /api/feedback/list?key=<ADMIN_KEY>
+ *   4. 通用模型代理：POST /api/chat（隐藏 Key、绕过 CORS）
+ *   5. 症状抽取：POST /api/nlu；皮肤视觉：POST /api/skin/analyze
  *
  * 存储：KV 绑定 FEEDBACK_KV（未配置时接口返回 503，前端会降级为本地保存）
  */
@@ -18,6 +20,7 @@ import {
   getCookie, sessionCookie, clearCookie, jsonNoStore
 } from './auth.mjs';
 import { extractSymptoms } from './nlu-llm.mjs';
+import { analyzeSkin, SKIN_PROMPT_VERSION } from './skin-ai.mjs';
 import evalsSeed from './evals-seed.json';
 
 const MAX_TEXT = 300;
@@ -630,6 +633,138 @@ async function nluRateLimited(env, ip) {
   return false;
 }
 
+/* ---------------- 皮肤 AI 自查（灰度，默认关闭） ---------------- */
+
+async function skinRateLimited(env, ip) {
+  if (!env.FEEDBACK_KV) return false;
+  const key = 'skin:ip:' + ip + ':' + Math.floor(Date.now() / 60000);
+  const n = Number(await env.FEEDBACK_KV.get(key)) || 0;
+  if (n >= 10) return true;
+  await env.FEEDBACK_KV.put(key, String(n + 1), { expirationTtl: 70 });
+  return false;
+}
+
+async function handleSkinAnalyze(request, env) {
+  if (request.method === 'OPTIONS') return json({ ok: true });
+  if (request.method !== 'POST') return jsonNoStore({ ok: false, error: 'method_not_allowed' }, 405);
+  if (env.SKIN_AI_ENABLED !== 'true') return jsonNoStore({ ok: false, error: 'disabled' }, 503);
+
+  let body = null;
+  try { body = await request.json(); } catch (e) { return jsonNoStore({ ok: false, error: 'bad_json' }, 400); }
+  const stage = body && body.stage === 'questions' ? 'questions' : 'analysis';
+  const image = String((body && body.image) || '');
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(image)) {
+    return jsonNoStore({ ok: false, error: 'bad_image' }, 400);
+  }
+  if (image.length > 8 * 1024 * 1024) return jsonNoStore({ ok: false, error: 'image_too_large' }, 413);
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (await skinRateLimited(env, ip)) return jsonNoStore({ ok: false, error: 'too_many' }, 429);
+
+  const result = await analyzeSkin(env, {
+    stage: stage,
+    image: image,
+    text: String((body && body.text) || '').slice(0, 300),
+    features: body && body.features ? body.features : null,
+    answers: body && body.answers ? body.answers : null
+  });
+  if (!result) return jsonNoStore({ ok: false, error: 'ai_unavailable' }, 502);
+  return jsonNoStore({ ok: true, result: result, promptVersion: SKIN_PROMPT_VERSION });
+}
+
+/* ---------------- 通用大模型代理 /api/chat（隐藏 Key、绕过 CORS） ---------------- */
+
+const CHAT_MAX_MESSAGES = 12;
+const CHAT_MAX_CONTENT = 8000;
+const CHAT_MAX_BODY = 200 * 1024;
+
+async function chatRateLimited(env, ip) {
+  if (!env.FEEDBACK_KV) return false;
+  const key = 'chat:' + ip + ':' + Math.floor(Date.now() / 60000);
+  const n = Number(await env.FEEDBACK_KV.get(key)) || 0;
+  if (n >= 10) return true;
+  await env.FEEDBACK_KV.put(key, String(n + 1), { expirationTtl: 70 });
+  return false;
+}
+
+async function handleChat(request, env) {
+  if (request.method === 'OPTIONS') return json({ ok: true });
+  if (request.method !== 'POST') return jsonNoStore({ ok: false, error: 'method_not_allowed' }, 405);
+  if (!env.LLM_API_KEY) return jsonNoStore({ ok: false, error: '未配置模型密钥' }, 503);
+
+  const raw = await request.text();
+  if (raw.length > CHAT_MAX_BODY) return jsonNoStore({ ok: false, error: '请求体过大' }, 400);
+
+  let body = null;
+  try { body = JSON.parse(raw); } catch (e) { return jsonNoStore({ ok: false, error: 'JSON 格式错误' }, 400); }
+
+  const messages = body && body.messages;
+  if (!Array.isArray(messages) || !messages.length || messages.length > CHAT_MAX_MESSAGES) {
+    return jsonNoStore({ ok: false, error: 'messages 必须是 1–12 条的数组' }, 400);
+  }
+  for (const m of messages) {
+    if (!m || typeof m !== 'object' || typeof m.role !== 'string') {
+      return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
+    }
+    const c = m.content;
+    if (typeof c === 'string') {
+      if (c.length > CHAT_MAX_CONTENT) return jsonNoStore({ ok: false, error: '单条内容过长' }, 400);
+    } else if (Array.isArray(c)) {
+      for (const part of c) {
+        if (!part || typeof part !== 'object') return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
+        if (part.type === 'text' && String(part.text || '').length > CHAT_MAX_CONTENT) {
+          return jsonNoStore({ ok: false, error: '单条内容过长' }, 400);
+        }
+      }
+    } else {
+      return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
+    }
+  }
+
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (await chatRateLimited(env, ip)) {
+    return jsonNoStore({ ok: false, error: '请求过于频繁，请稍后再试' }, 429);
+  }
+
+  const base = String(env.LLM_BASE || env.LLM_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
+  const model = (body && body.model) || env.LLM_MODEL || 'qwen-vl-max';
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, 25000);
+  try {
+    const res = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + env.LLM_API_KEY
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: messages,
+        temperature: typeof body.temperature === 'number' ? body.temperature : 0,
+        max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : undefined
+      }),
+      signal: ctrl.signal
+    });
+    if (!res.ok) {
+      return jsonNoStore({
+        ok: false,
+        error: '模型服务暂不可用（HTTP ' + res.status + '）'
+      }, res.status === 401 ? 401 : 502);
+    }
+    const data = await res.json();
+    const content = data && data.choices && data.choices[0] && data.choices[0].message
+      ? String(data.choices[0].message.content || '') : '';
+    return jsonNoStore({ ok: true, content: content });
+  } catch (e) {
+    return jsonNoStore({
+      ok: false,
+      error: (e && e.name === 'AbortError') ? '模型响应超时' : '网络不可达'
+    }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleNlu(request, env) {
   if (request.method === 'OPTIONS') return json({ ok: true });
   if (request.method !== 'POST') return jsonNoStore({ ok: false, error: 'method_not_allowed' }, 405);
@@ -714,6 +849,12 @@ export default {
     }
     if (url.pathname === '/api/nlu') {
       return handleNlu(request, env);
+    }
+    if (url.pathname === '/api/chat') {
+      return handleChat(request, env);
+    }
+    if (url.pathname === '/api/skin/analyze') {
+      return handleSkinAnalyze(request, env);
     }
     if (url.pathname === '/api/admin/users') {
       if (request.method === 'OPTIONS') return json({ ok: true });
