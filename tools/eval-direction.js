@@ -48,7 +48,9 @@ const HISTORY = [
   { tag: '阶段 6 · 分母回退 + 证据降权', algo: 'IDF+smooth / evidence ×0.55', trainHit1: 0.9571, holdoutHit1: 0.8667,
     trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '已启用：优先 Top3 合理性；holdout Hit@3 100%→96.7%（≥70% 达标），手足口病/中暑被挤出 Top3' },
   { tag: '阶段 7 · 补齐典型病程', algo: 'typicalDays ±15%（ageDuration=true 试跑）', trainHit1: 0.8571, holdoutHit1: 0.8000,
-    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9214, holdoutMrr: 0.8833, note: '未启用：补齐 20 条 typicalDays 后 holdout Hit@1 86.7%→80.0%、Hit@3 持平 96.7%，未满足「两项均不降且一项严格提升」；ageDuration 保持 false' }
+    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9214, holdoutMrr: 0.8833, note: '未启用：补齐 20 条 typicalDays 后 holdout Hit@1 86.7%→80.0%、Hit@3 持平 96.7%，未满足「两项均不降且一项严格提升」；ageDuration 保持 false' },
+  { tag: '阶段 8 · 新增 6 个高判别症状', algo: 'throbbing_headache/nasal_itch/ear_fullness/interdigital_itch/annular_rash/radiating_flank_pain（权重 0.30–0.40）', trainHit1: 0.9571, holdoutHit1: 0.8667,
+    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率' }
 ];
 
 const html = fs.readFileSync(HTML, 'utf8');
