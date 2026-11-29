@@ -1350,6 +1350,7 @@ const SYMPTOMS = {
 
   /* 头面 */
   headache:{label:'头痛',group:'头面'},
+  throbbing_headache:{label:'搏动性头痛（一跳一跳地痛）',group:'头面'},
   thunderclap_headache:{label:'雷击样剧烈头痛',group:'头面'},
   dizziness:{label:'头晕',group:'头面'},
   sore_throat:{label:'咽痛',group:'头面'},
@@ -1597,7 +1598,7 @@ const CONDITIONS = [
   {
     id:'migraine', refs:[{title:'中国偏头痛诊治指南（2022版）', org:'中华医学会神经病学分会', year:2022, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'偏头痛', dept:'神经内科', tag:'',
     summary:'单侧搏动性头痛，伴恶心、畏光，活动后加重，可持续 4–72 小时。',
-    symptoms:{headache:1, nausea:0.7, photophobia:0.6, vomiting:0.5, vision_blur:0.4, dizziness:0.3},
+    symptoms:{headache:1, nausea:0.7, photophobia:0.6, vomiting:0.5, vision_blur:0.4, dizziness:0.3, throbbing_headache:0.4},
     core:['headache'],
     typicalDays:[0,3],
     keyNegatives:['fever','stiff_neck'],
@@ -2148,7 +2149,7 @@ const BODY_PARTS = [
   {
     id: 'head', label: '头部', view: 'front',
     groups: [
-      { name: '头面', ids: ['headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
+      { name: '头面', ids: ['headache', 'throbbing_headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
       { name: '眼', ids: ['eye_pain', 'eye_red', 'eye_itch', 'eye_discharge'] },
       { name: '耳鼻', ids: ['ear_pain', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'smell_loss', 'purulent_discharge'] },
       { name: '口腔咽喉', ids: ['sore_throat', 'toothache', 'oral_ulcer', 'dysphagia'] }
@@ -2364,6 +2365,7 @@ const SYMPTOM_ALIASES = {
 
   /* 头面 */
   headache: ['头痛', '头疼', '脑袋疼', '头胀', '偏头痛', '头很痛'],
+  throbbing_headache: ['一跳一跳', '跳着痛', '跳动性头痛', '搏动性', '一跳一跳地痛', '太阳穴一跳一跳'],
   thunderclap_headache: ['雷击样头痛', '炸裂样头痛', '突发剧烈头痛', '这辈子最痛的头痛'],
   dizziness: ['头晕', '眩晕', '头昏', '天旋地转', '晕得厉害', '站不稳'],
   sore_throat: ['咽痛', '嗓子疼', '嗓子痛', '喉咙痛', '咽喉痛', '嗓子不舒服', '喉咙疼'],

@@ -97,7 +97,7 @@ function okResponse(contentObj) {
   /* 通过导入 symptom-ids 模块比对 */
   const idModule = await import(pathToFileURL(path.join(ROOT, 'worker', 'symptom-ids.mjs')).href);
   ok('worker 症状白名单与 site 一致', idModule.SYMPTOM_IDS.slice().sort().join(',') === siteIds);
-  ok('白名单为 84 个', idModule.SYMPTOM_IDS.length === 84, idModule.SYMPTOM_IDS.length);
+  ok('白名单数量与 site 一致', idModule.SYMPTOM_IDS.length === sandbox.__out.SYMPTOM_IDS.length, idModule.SYMPTOM_IDS.length);
 
   globalThis.fetch = origFetch;
 

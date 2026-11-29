@@ -1350,6 +1350,7 @@ const SYMPTOMS = {
 
   /* 头面 */
   headache:{label:'头痛',group:'头面'},
+  throbbing_headache:{label:'搏动性头痛（一跳一跳地痛）',group:'头面'},
   thunderclap_headache:{label:'雷击样剧烈头痛',group:'头面'},
   dizziness:{label:'头晕',group:'头面'},
   sore_throat:{label:'咽痛',group:'头面'},
@@ -1597,7 +1598,7 @@ const CONDITIONS = [
   {
     id:'migraine', refs:[{title:'中国偏头痛诊治指南（2022版）', org:'中华医学会神经病学分会', year:2022, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'偏头痛', dept:'神经内科', tag:'',
     summary:'单侧搏动性头痛，伴恶心、畏光，活动后加重，可持续 4–72 小时。',
-    symptoms:{headache:1, nausea:0.7, photophobia:0.6, vomiting:0.5, vision_blur:0.4, dizziness:0.3},
+    symptoms:{headache:1, nausea:0.7, photophobia:0.6, vomiting:0.5, vision_blur:0.4, dizziness:0.3, throbbing_headache:0.4},
     core:['headache'],
     typicalDays:[0,3],
     keyNegatives:['fever','stiff_neck'],
@@ -1639,6 +1640,7 @@ const CONDITIONS = [
     summary:'突发腰侧绞痛，可向会阴部放射，常伴血尿、恶心呕吐。',
     symptoms:{flank_pain:1, hematuria:0.7, nausea:0.5, abdominal_pain:0.5, urinary_freq:0.4, vomiting:0.3},
     core:['flank_pain'],
+    typicalDays:[1,14],
     care:['无呕吐时大量饮水','记录疼痛位置和尿量','小结石可能自行排出，但需医生确认','不要热敷腹部，可能加重不适'],
     meds:[
       {n:'双氯芬酸 / 布洛芬', note:'止痛，需医生评估肾功能后使用'},
@@ -1651,6 +1653,7 @@ const CONDITIONS = [
     summary:'经期下腹痉挛性疼痛，原发性多见；进行性加重需排除子宫内膜异位症等。',
     symptoms:{dysmenorrhea:1, back_pain:0.6, nausea:0.4, headache:0.2, diarrhea:0.2, fatigue:0.3},
     core:['dysmenorrhea'],
+    typicalDays:[1,3],
     care:['下腹热敷，每次 15–20 分钟','经期适度活动，避免受凉','规律作息，减少咖啡因','记录疼痛程度与周期变化'],
     meds:[
       {n:'布洛芬 / 萘普生', note:'经期开始或疼痛出现时服用，饭后服；胃病、哮喘者慎用'}
@@ -1662,6 +1665,7 @@ const CONDITIONS = [
     summary:'白带增多、性状或气味改变，可伴外阴瘙痒，常见为细菌性、霉菌性或滴虫性。',
     symptoms:{vaginal_discharge:1, itch:0.6, dysuria:0.3, abdominal_pain:0.3},
     core:['vaginal_discharge'],
+    typicalDays:[3,14],
     care:['保持外阴清洁干燥，穿棉质内裤','不要冲洗阴道内部，会破坏正常菌群','治疗期间避免性生活','滴虫性阴道炎需要伴侣同时治疗'],
     meds:[
       {n:'抗真菌栓剂 / 甲硝唑', note:'必须先做白带常规明确类型再用药，不同类型用药完全不同，均为处方药'}
@@ -1673,6 +1677,7 @@ const CONDITIONS = [
     summary:'乏力、头晕、面色苍白、活动后心悸气短，可能与缺铁或慢性失血有关。',
     symptoms:{fatigue:1, dizziness:0.8, palpitation:0.7, pallor:0.7, dyspnea:0.5, headache:0.3},
     core:['fatigue','pallor'],
+    typicalDays:[30,120],
     care:['多吃富含铁的食物：红肉、动物肝、血制品','搭配维生素 C 促进铁吸收','避免餐后立即喝浓茶和咖啡','不要自行长期补铁，先明确贫血类型'],
     meds:[
       {n:'铁剂（如琥珀酸亚铁）', note:'需先查血常规和铁蛋白，遵医嘱服用；可能引起黑便和胃部不适'}
@@ -1684,6 +1689,7 @@ const CONDITIONS = [
     summary:'皮肤干燥、红斑、丘疹伴瘙痒，容易反复发作。',
     symptoms:{itch:1, rash:1, dry_skin:0.8, blister:0.3},
     core:['itch','rash'],
+    typicalDays:[7,30],
     care:['每天足量保湿，是最重要的一步','洗澡水温不宜过高、时间不宜过长','穿棉质宽松衣物，避免抓挠','避免已知刺激物和过敏原'],
     meds:[
       {n:'弱效糖皮质激素软膏（如氢化可的松）', note:'短期局部使用，面部和皮肤薄处慎用，症状控制后逐渐停'},
@@ -1696,6 +1702,7 @@ const CONDITIONS = [
     summary:'突然出现风团、剧烈瘙痒，单个皮损多在 24 小时内消退，可反复成批出现。',
     symptoms:{hives:1, itch:0.9, rash:0.6, dyspnea:0.2},
     core:['hives'],
+    typicalDays:[1,42],
     care:['寻找并避免诱因：食物、药物、冷热刺激、压力','不要热水烫洗，避免剧烈搔抓','穿宽松衣物，保持凉爽','记录发作时间和可疑接触物'],
     meds:[
       {n:'西替利嗪 / 氯雷他定', note:'二代抗组胺药，规律服用比痒了才吃更有效'}
@@ -1707,6 +1714,7 @@ const CONDITIONS = [
     summary:'眼红、分泌物增多或眼痒，可为过敏性，也可为细菌/病毒感染。',
     symptoms:{eye_red:1, eye_discharge:0.8, eye_itch:0.8, eye_pain:0.4, vision_blur:0.2},
     core:['eye_red'],
+    typicalDays:[3,14],
     care:['冷敷缓解不适','勤洗手，不要揉眼','毛巾、脸盆单独使用','暂停佩戴隐形眼镜，停用眼部化妆品'],
     meds:[
       {n:'奥洛他定滴眼液', note:'过敏性结膜炎常用，需药师/医生指导'},
@@ -1719,6 +1727,7 @@ const CONDITIONS = [
     summary:'耳痛、听力下降，常继发于感冒，儿童更常见。',
     symptoms:{ear_pain:1, fever:0.6, hearing_loss:0.5, tinnitus:0.4, headache:0.3},
     core:['ear_pain'],
+    typicalDays:[3,14],
     care:['以止痛为主，多数可自行缓解','避免耳朵进水','不要自行掏耳或滴入药物','感冒时正确擤鼻，避免用力过猛'],
     meds:[
       {n:'布洛芬 / 对乙酰氨基酚', note:'止痛退热，按体重或说明书剂量使用'}
@@ -1730,6 +1739,7 @@ const CONDITIONS = [
     summary:'牙痛、咬合痛或智齿周围红肿，多为龋齿、牙髓炎或冠周炎。',
     symptoms:{toothache:1, facial_pain:0.6, fever:0.4, dysphagia:0.3, headache:0.2},
     core:['toothache'],
+    typicalDays:[2,10],
     care:['温盐水漱口，保持口腔清洁','避免患侧咀嚼和过冷过热食物','不要自行挑破牙龈或使用偏方','尽快预约口腔科处理病因'],
     meds:[
       {n:'布洛芬', note:'止痛，饭后服；只能暂时缓解，不能替代牙科治疗'},
@@ -1755,6 +1765,7 @@ const CONDITIONS = [
     summary:'颈肩僵硬疼痛，可伴手臂麻木、头晕，与长期低头、姿势不良有关。',
     symptoms:{neck_pain:1, numbness:0.7, headache:0.5, dizziness:0.5, myalgia:0.3},
     core:['neck_pain'],
+    typicalDays:[7,60],
     care:['调整屏幕高度，保持视线平齐','每 30–45 分钟活动颈部','热敷颈肩，避免高枕','避免长时间低头看手机'],
     meds:[
       {n:'布洛芬', note:'短期止痛'},
@@ -1767,6 +1778,7 @@ const CONDITIONS = [
     summary:'突发单关节（多见于大脚趾）红、肿、热、剧痛，常在夜间或饮酒后发作。',
     symptoms:{joint_pain:1, joint_swelling:1, fever:0.3},
     core:['joint_pain','joint_swelling'],
+    typicalDays:[1,14],
     care:['抬高患肢，局部冷敷','大量饮水，促进尿酸排泄','急性期避免饮酒、海鲜、动物内脏和含糖饮料','不要热敷或按摩患处'],
     meds:[
       {n:'布洛芬 / 依托考昔', note:'抗炎止痛，需医生评估心血管和肾功能'},
@@ -1779,6 +1791,7 @@ const CONDITIONS = [
     summary:'入睡困难、易醒或紧张不安，常与压力、作息紊乱和情绪有关。',
     symptoms:{insomnia:1, anxious:0.9, low_mood:0.6, palpitation:0.5, fatigue:0.5, headache:0.3, dizziness:0.2},
     core:['insomnia','anxious'],
+    typicalDays:[14,180],
     care:['固定起床时间，比固定入睡时间更重要','睡前 1 小时远离屏幕，避免咖啡因和酒精','卧室只用于睡眠，睡不着就起身离开','白天适度运动，但避免睡前剧烈运动'],
     meds:[
       {n:'褪黑素', note:'短期调节节律，个体差异大，不建议长期大剂量使用'},
@@ -1791,6 +1804,7 @@ const CONDITIONS = [
     summary:'便血（鲜红色）、肛门疼痛或肿物脱出，常与便秘、久坐、久蹲有关。',
     symptoms:{rectal_bleeding:1, anal_pain:0.8, constipation:0.5, itch:0.3},
     core:['rectal_bleeding','anal_pain'],
+    typicalDays:[3,14],
     care:['温水坐浴 10–15 分钟，每日 1–2 次','增加膳食纤维和水分，避免用力排便','避免久坐久蹲，如厕不玩手机','保持肛周清洁干燥'],
     meds:[
       {n:'痔疮膏 / 栓剂', note:'含局麻或激素成分，短期使用，孕妇慎用'},
@@ -1803,6 +1817,7 @@ const CONDITIONS = [
     summary:'鼻塞、脓涕超过 10 天，伴面部胀痛或压痛，多为鼻窦的细菌感染。',
     symptoms:{purulent_discharge:1, facial_pain:1, congestion:0.9, headache:0.6, smell_loss:0.5, fever:0.3, toothache:0.2, dry_cough:0.2},
     core:['purulent_discharge','facial_pain'],
+    typicalDays:[7,21],
     care:['生理盐水冲洗鼻腔，每日 1–2 次','多饮水，保持室内湿度','可做蒸汽吸入缓解鼻塞','不要用力擤鼻，避免炎症扩散'],
     meds:[
       {n:'生理性海水鼻腔喷雾', note:'冲洗鼻腔，稀释分泌物，可长期使用'},
@@ -1816,6 +1831,7 @@ const CONDITIONS = [
     summary:'口腔黏膜出现单个或多个疼痛性溃疡，进食、说话时加重，常与疲劳、压力有关。',
     symptoms:{oral_ulcer:1, sore_throat:0.4, poor_appetite:0.4, dysphagia:0.3, fever:0.2},
     core:['oral_ulcer'],
+    typicalDays:[5,14],
     care:['避免辛辣、过烫和酸性食物','用软毛牙刷，动作轻柔','饭后漱口，保持口腔清洁','保证睡眠，减少熬夜和压力'],
     meds:[
       {n:'口腔溃疡贴 / 凝胶', note:'覆盖创面、减轻疼痛，睡前使用效果更好'},
@@ -1829,6 +1845,7 @@ const CONDITIONS = [
     summary:'趾间或足底脱屑、瘙痒、水疱，潮湿闷热环境易发，具有传染性。',
     symptoms:{itch:1, dry_skin:0.8, rash:0.7, blister:0.3},
     core:['itch','dry_skin'],
+    typicalDays:[14,28],
     care:['保持足部干燥，洗脚后擦干趾缝','穿透气鞋袜，袜子每天更换','不与他人共用拖鞋、毛巾、指甲刀','症状消失后继续用药 1 周，防止复发'],
     meds:[
       {n:'抗真菌软膏（特比萘芬 / 酮康唑）', note:'需坚持 2–4 周，症状好转不要立即停药'}
@@ -1840,6 +1857,7 @@ const CONDITIONS = [
     summary:'上腹隐痛或烧灼感，常与进食相关，可能为胃炎或消化性溃疡。',
     symptoms:{epigastric_pain:1, heartburn:0.6, nausea:0.6, bloating:0.6, belching:0.5, poor_appetite:0.5, gi_bleed:0.2},
     core:['epigastric_pain'],
+    typicalDays:[7,56],
     care:['规律进食，少食多餐','避免酒、浓茶、咖啡和辛辣刺激','戒烟','不要空腹长期服用止痛药（如布洛芬、阿司匹林）'],
     meds:[
       {n:'铝碳酸镁', note:'中和胃酸、保护黏膜，餐后或睡前嚼服'},
@@ -1852,6 +1870,7 @@ const CONDITIONS = [
     summary:'儿童多见，发热伴口腔疱疹和手足皮疹，多数为自限性，少数可发展为重症。',
     symptoms:{hand_foot_rash:1, oral_ulcer:0.9, fever:0.8, sore_throat:0.5, poor_appetite:0.5, fatigue:0.3},
     core:['hand_foot_rash','oral_ulcer'],
+    typicalDays:[5,10],
     care:['居家隔离至症状消失后 1 周，避免传染其他儿童','清淡流质饮食，避免过烫','勤洗手，玩具和餐具消毒','密切观察精神状态和体温'],
     meds:[
       {n:'对乙酰氨基酚 / 布洛芬', note:'退热止痛，儿童按体重计算剂量，不要用阿司匹林'}
@@ -1863,6 +1882,7 @@ const CONDITIONS = [
     summary:'高温高湿环境下出现头晕、乏力、恶心，严重时可出现高热和意识障碍。',
     symptoms:{heat_exposure:1, dizziness:0.9, nausea:0.7, headache:0.6, fatigue:0.6, vomiting:0.4, palpitation:0.4},
     core:['heat_exposure'],
+    typicalDays:[1,3],
     care:['立即转移到阴凉通风处','解开衣物，用冷水擦拭身体降温','少量多次补充含盐饮料','意识不清时不要强行喂水'],
     meds:[
       {n:'口服补液盐', note:'补充水分和电解质，按说明冲配'},
@@ -1875,6 +1895,7 @@ const CONDITIONS = [
     summary:'胸壁局部按压痛，深呼吸、咳嗽或转身时加重，多为肋软骨或胸壁肌肉的良性炎症。',
     symptoms:{rib_pain:1, chest_wall_pain:1, chest_pain:0.4, dyspnea:0.2, myalgia:0.2},
     core:['rib_pain','chest_wall_pain'],
+    typicalDays:[7,56],
     care:['避免剧烈转体、提重物和扩胸动作','局部热敷，每次 15 分钟','疼痛明显时短期使用止痛药','注意与心脏来源的胸痛区分'],
     meds:[
       {n:'布洛芬', note:'短期止痛，饭后服，不超过 3–5 天'},
@@ -2128,7 +2149,7 @@ const BODY_PARTS = [
   {
     id: 'head', label: '头部', view: 'front',
     groups: [
-      { name: '头面', ids: ['headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
+      { name: '头面', ids: ['headache', 'throbbing_headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
       { name: '眼', ids: ['eye_pain', 'eye_red', 'eye_itch', 'eye_discharge'] },
       { name: '耳鼻', ids: ['ear_pain', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'smell_loss', 'purulent_discharge'] },
       { name: '口腔咽喉', ids: ['sore_throat', 'toothache', 'oral_ulcer', 'dysphagia'] }
@@ -2344,6 +2365,7 @@ const SYMPTOM_ALIASES = {
 
   /* 头面 */
   headache: ['头痛', '头疼', '脑袋疼', '头胀', '偏头痛', '头很痛'],
+  throbbing_headache: ['一跳一跳', '跳着痛', '跳动性头痛', '搏动性', '一跳一跳地痛', '太阳穴一跳一跳'],
   thunderclap_headache: ['雷击样头痛', '炸裂样头痛', '突发剧烈头痛', '这辈子最痛的头痛'],
   dizziness: ['头晕', '眩晕', '头昏', '天旋地转', '晕得厉害', '站不稳'],
   sore_throat: ['咽痛', '嗓子疼', '嗓子痛', '喉咙痛', '咽喉痛', '嗓子不舒服', '喉咙疼'],
@@ -6588,7 +6610,7 @@ function agentFillSlots(slots, text, slot){
 
   if (/没有?发烧|不发热|没发热|体温正常/.test(t)) out.fever = 'none';
   else if (/39|40|高烧|高热/.test(t)) out.fever = 'high';
-  else if (/38|低烧|低热|37/.test(t)) out.fever = 'mid';
+  else if (/38|低烧|低热/.test(t)) out.fever = 'mid';
   else if (/发烧|发热/.test(t)) out.fever = 'yes';
 
   var loc = (t.match(/(头|咽|嗓子|胸|腹|肚子|胃|腰|背|关节|皮肤|耳|眼|牙)/) || [])[1];
@@ -6599,6 +6621,14 @@ function agentFillSlots(slots, text, slot){
   else if (/中等|一般|有点影响|影响工作/.test(t)) out.severity = 'moderate';
 
   return out;
+}
+
+/* v3：把已采集的体温槽位转成分诊症状；其他槽位不产生症状 */
+function agentSlotsToSymptoms(slots){
+  var s = slots || {};
+  if (s.fever === 'high') return ['high_fever'];
+  if (s.fever === 'yes' || s.fever === 'mid') return ['fever'];
+  return [];
 }
 
 function agentAcceptAsk(ask, asked, asks, symptomCount){
@@ -6693,9 +6723,11 @@ function agentBuildPrompt(dict, extras){
   }
 
   function ctx(){
+    var slotDays = state.slots && typeof state.slots.durationDays === 'number' ? state.slots.durationDays : null;
+    var answerDays = (typeof durationDaysFromAnswers === 'function') ? durationDaysFromAnswers() : null;
     return {
       age: typeof patientAge === 'number' ? patientAge : null,
-      durationDays: (typeof durationDaysFromAnswers === 'function') ? durationDaysFromAnswers() : null
+      durationDays: slotDays !== null ? slotDays : answerDays
     };
   }
 
@@ -6821,6 +6853,9 @@ function agentBuildPrompt(dict, extras){
     if (input) input.value = '';
     addMsg('user', text);
     state.slots = agentFillSlots(state.slots, text, null);
+    renderState();
+    /* v3：体温槽位转成症状再进评分；none 不产生症状 */
+    mergeIds(agentSlotsToSymptoms(state.slots));
     renderState();
 
     if (agentEmergencyHit(text)) {
