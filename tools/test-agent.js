@@ -20,7 +20,7 @@ if (!m) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(
-  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt, agentPickAsk: agentPickAsk, agentMissingSlots: agentMissingSlots, agentSafeQuestion: agentSafeQuestion, agentSlotQuestion: agentSlotQuestion, agentSlotOptions: agentSlotOptions, agentFillSlots: agentFillSlots, agentAcceptAsk: agentAcceptAsk, agentShouldCallModel: agentShouldCallModel, AGENT_SLOTS: AGENT_SLOTS };',
+  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt, agentPickAsk: agentPickAsk, agentMissingSlots: agentMissingSlots, agentSafeQuestion: agentSafeQuestion, agentSlotQuestion: agentSlotQuestion, agentSlotOptions: agentSlotOptions, agentFillSlots: agentFillSlots, agentSlotsToSymptoms: agentSlotsToSymptoms, agentAcceptAsk: agentAcceptAsk, agentShouldCallModel: agentShouldCallModel, AGENT_SLOTS: AGENT_SLOTS };',
   sandbox
 );
 const api = sandbox.__api;
@@ -128,6 +128,33 @@ ok(html.indexOf('agentFillSlots(state.slots') >= 0, '发送时填充槽位');
 ok(html.indexOf('state.asks >= AGENT_ASK_LIMIT') >= 0, '停止条件接入');
 ok(api.agentBuildPrompt(dict, { slots: { fever: 'yes' }, missing: ['durationDays'] }).indexOf('durationDays') >= 0, '提示词带缺失槽位');
 ok(api.AGENT_SLOTS.length === 4, '槽位白名单 4 个');
+
+/* ---- v3 槽位 → 症状 ---- */
+ok(api.agentSlotsToSymptoms({ fever: 'high' }).indexOf('high_fever') >= 0, '高热产生 high_fever');
+ok(api.agentSlotsToSymptoms({ fever: 'yes' }).indexOf('fever') >= 0, '发烧产生 fever');
+ok(api.agentSlotsToSymptoms({ fever: 'mid' }).indexOf('fever') >= 0, '低烧产生 fever');
+ok(api.agentSlotsToSymptoms({ fever: 'none' }).length === 0, '没发烧不产生症状');
+ok(api.agentSlotsToSymptoms({}).length === 0, '空槽位不产生症状');
+ok(api.agentSlotsToSymptoms({ durationDays: 3, location: '咽', severity: 'mild' }).length === 0, '其他槽位不产生症状');
+
+/* ---- 体温解析修正：37 度必须移除 ---- */
+ok(api.agentFillSlots({}, '37 度').fever !== 'mid', '37 度不判低烧');
+ok(api.agentFillSlots({}, '37 度').fever !== 'yes' && api.agentFillSlots({}, '37 度').fever !== 'high', '37 度不判发烧');
+ok(api.agentFillSlots({}, '38 度').fever === 'mid', '38 度判低烧');
+ok(api.agentFillSlots({}, '38.5 度').fever === 'mid', '38.5 度判低烧');
+ok(api.agentFillSlots({}, '39 度').fever === 'high', '39 度判高热');
+ok(api.agentFillSlots({}, '40 度').fever === 'high', '40 度判高热');
+ok(api.agentFillSlots({}, '没有发烧').fever === 'none', '没有发烧判 none');
+ok(api.agentFillSlots({}, '体温正常').fever === 'none', '体温正常判 none');
+ok(api.agentFillSlots({}, '发烧').fever === 'yes', '发烧判 yes');
+ok(api.agentFillSlots({}, '发热').fever === 'yes', '发热判 yes');
+
+/* ---- 端到端：39 度 → high_fever ---- */
+ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '39 度')).indexOf('high_fever') >= 0, '39 度端到端产生 high_fever');
+ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '38 度')).indexOf('fever') >= 0, '38 度端到端产生 fever');
+ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '没有发烧')).length === 0, '没发烧端到端不产生症状');
+ok(html.indexOf('mergeIds(agentSlotsToSymptoms(state.slots))') >= 0, '发送时合并槽位症状');
+ok(html.indexOf('slotDays !== null ? slotDays : answerDays') >= 0, 'ctx 优先使用槽位病程');
 
 console.log('对话式自查 ' + pass + '/' + (pass + fail) + ' 通过');
 if (fail > 0) {

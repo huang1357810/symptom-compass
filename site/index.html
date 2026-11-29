@@ -6608,7 +6608,7 @@ function agentFillSlots(slots, text, slot){
 
   if (/没有?发烧|不发热|没发热|体温正常/.test(t)) out.fever = 'none';
   else if (/39|40|高烧|高热/.test(t)) out.fever = 'high';
-  else if (/38|低烧|低热|37/.test(t)) out.fever = 'mid';
+  else if (/38|低烧|低热/.test(t)) out.fever = 'mid';
   else if (/发烧|发热/.test(t)) out.fever = 'yes';
 
   var loc = (t.match(/(头|咽|嗓子|胸|腹|肚子|胃|腰|背|关节|皮肤|耳|眼|牙)/) || [])[1];
@@ -6619,6 +6619,14 @@ function agentFillSlots(slots, text, slot){
   else if (/中等|一般|有点影响|影响工作/.test(t)) out.severity = 'moderate';
 
   return out;
+}
+
+/* v3：把已采集的体温槽位转成分诊症状；其他槽位不产生症状 */
+function agentSlotsToSymptoms(slots){
+  var s = slots || {};
+  if (s.fever === 'high') return ['high_fever'];
+  if (s.fever === 'yes' || s.fever === 'mid') return ['fever'];
+  return [];
 }
 
 function agentAcceptAsk(ask, asked, asks, symptomCount){
@@ -6713,9 +6721,11 @@ function agentBuildPrompt(dict, extras){
   }
 
   function ctx(){
+    var slotDays = state.slots && typeof state.slots.durationDays === 'number' ? state.slots.durationDays : null;
+    var answerDays = (typeof durationDaysFromAnswers === 'function') ? durationDaysFromAnswers() : null;
     return {
       age: typeof patientAge === 'number' ? patientAge : null,
-      durationDays: (typeof durationDaysFromAnswers === 'function') ? durationDaysFromAnswers() : null
+      durationDays: slotDays !== null ? slotDays : answerDays
     };
   }
 
@@ -6841,6 +6851,9 @@ function agentBuildPrompt(dict, extras){
     if (input) input.value = '';
     addMsg('user', text);
     state.slots = agentFillSlots(state.slots, text, null);
+    renderState();
+    /* v3：体温槽位转成症状再进评分；none 不产生症状 */
+    mergeIds(agentSlotsToSymptoms(state.slots));
     renderState();
 
     if (agentEmergencyHit(text)) {
