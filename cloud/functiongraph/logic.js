@@ -5175,7 +5175,15 @@ function agentParseReply(content){
   if (!obj || typeof obj !== 'object') return null;
   var symptoms = Array.isArray(obj.symptoms) ? obj.symptoms.filter(function (x) { return typeof x === 'string'; }) : [];
   var question = typeof obj.question === 'string' ? obj.question.trim().slice(0, 80) : '';
-  return { symptoms: symptoms, question: question };
+  /* v2：只多认一个 ask；diagnosis / urgency / differential 等字段一律忽略 */
+  var ask = null;
+  if (obj.ask && typeof obj.ask === 'object' && !Array.isArray(obj.ask)) {
+    var slot = typeof obj.ask.slot === 'string' ? obj.ask.slot.trim() : '';
+    var aq = typeof obj.ask.question === 'string' ? obj.ask.question.trim().slice(0, 60) : '';
+    if (slot || aq) ask = { slot: slot, question: aq };
+  }
+  if (!question && ask && ask.question) question = ask.question.slice(0, 80);
+  return { symptoms: symptoms, question: question, ask: ask };
 }
 
 function agentPickIds(ids, dict){
@@ -5186,20 +5194,129 @@ function agentPickIds(ids, dict){
   return out.slice(0, 3);
 }
 
-function agentBuildPrompt(dict){
+/* v2 槽位：只允许这四个，缺一个才算缺 */
+var AGENT_SLOTS = ['durationDays', 'fever', 'location', 'severity'];
+var AGENT_SLOT_LABEL = { durationDays: '病程', fever: '体温', location: '部位', severity: '程度' };
+var AGENT_ASK_LIMIT = 2;
+
+function agentPickAsk(ask){
+  if (!ask || typeof ask !== 'object') return null;
+  var slot = typeof ask.slot === 'string' ? ask.slot.trim() : '';
+  if (AGENT_SLOTS.indexOf(slot) < 0) return null;
+  var q = typeof ask.question === 'string' ? ask.question.trim().slice(0, 60) : '';
+  return { slot: slot, question: q };
+}
+
+function agentMissingSlots(slots){
+  var s = slots || {};
+  var out = [];
+  AGENT_SLOTS.forEach(function (k) {
+    var v = s[k];
+    if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) out.push(k);
+  });
+  return out;
+}
+
+function agentSafeQuestion(text, names){
+  var s = String(text || '').trim();
+  var list = Array.isArray(names) ? names : [];
+  for (var i = 0; i < list.length; i++) {
+    var n = String(list[i] || '').trim();
+    if (n && s.indexOf(n) >= 0) return '还有别的不舒服吗？';
+  }
+  return s;
+}
+
+function agentSlotQuestion(slot, names){
+  var base = {
+    durationDays: '这种情况多久了？',
+    fever: '有没有发烧？大概多少度？',
+    location: '主要不舒服的位置在哪里？',
+    severity: '现在严重程度如何？能正常活动吗？'
+  }[slot] || '还有别的不舒服吗？';
+  return agentSafeQuestion(base, names);
+}
+
+function agentSlotOptions(slot){
+  var map = {
+    durationDays: ['今天/昨天', '3 天内', '1 周左右', '1 个月以上'],
+    fever: ['没有发烧', '低烧（38 以下）', '38–39 度', '39 度以上'],
+    location: ['头面部', '胸口', '肚子', '四肢/关节'],
+    severity: ['很轻，能正常活动', '中等，有点影响', '严重，影响活动', '非常严重，动不了']
+  };
+  return (map[slot] || []).slice(0, 4);
+}
+
+function agentFillSlots(slots, text, slot){
+  var s = slots || {};
+  var t = String(text || '');
+  var out = {
+    durationDays: s.durationDays,
+    fever: s.fever,
+    location: s.location,
+    severity: s.severity
+  };
+  var CN = { '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '十': 10 };
+  var m = t.match(/(\d+|[一二两三四五六七十])\s*个?\s*(天|日|周|星期|月)/);
+  if (m) {
+    var n = /\d/.test(m[1]) ? Number(m[1]) : (CN[m[1]] || 0);
+    var unit = m[2];
+    if (unit === '周' || unit === '星期') n *= 7;
+    if (unit === '月') n *= 30;
+    if (n > 0) out.durationDays = n;
+  } else if (/今天|昨天|刚刚|刚才/.test(t)) out.durationDays = 1;
+  else if (/一周|一个礼拜|7\s*天/.test(t)) out.durationDays = 7;
+  else if (/一个月|30\s*天/.test(t)) out.durationDays = 30;
+
+  if (/没有?发烧|不发热|没发热|体温正常/.test(t)) out.fever = 'none';
+  else if (/39|40|高烧|高热/.test(t)) out.fever = 'high';
+  else if (/38|低烧|低热|37/.test(t)) out.fever = 'mid';
+  else if (/发烧|发热/.test(t)) out.fever = 'yes';
+
+  var loc = (t.match(/(头|咽|嗓子|胸|腹|肚子|胃|腰|背|关节|皮肤|耳|眼|牙)/) || [])[1];
+  if (loc) out.location = loc;
+
+  if (/很轻|轻微|一点点|不严重/.test(t)) out.severity = 'mild';
+  else if (/非常严重|动不了|受不了|剧烈/.test(t)) out.severity = 'severe';
+  else if (/中等|一般|有点影响|影响工作/.test(t)) out.severity = 'moderate';
+
+  return out;
+}
+
+function agentAcceptAsk(ask, asked, asks, symptomCount){
+  var a = agentPickAsk(ask);
+  if (!a) return { accept: false, reason: 'bad_slot' };
+  if ((Number(asks) || 0) >= AGENT_ASK_LIMIT) return { accept: false, reason: 'limit' };
+  if (asked && asked[a.slot]) return { accept: false, reason: 'asked' };
+  if ((Number(symptomCount) || 0) >= 2) return { accept: false, reason: 'enough' };
+  return { accept: true, ask: a };
+}
+
+function agentShouldCallModel(text){
+  var t = String(text || '').trim();
+  if (!t) return false;
+  if (agentEmergencyHit(t)) return false;
+  return true;
+}
+
+function agentBuildPrompt(dict, extras){
   var pairs = Object.keys(dict || {}).map(function (id) { return id + '=' + dict[id].label; }).join('；');
+  var slots = (extras && extras.slots) || {};
+  var missing = (extras && extras.missing) || AGENT_SLOTS;
   return [
     '你是「明辨康途」的症状采集助手。你只做一件事：把用户的话转成结构化症状，必要时追问一句。',
     '你不做诊断、不判断病情、不说病名、不建议用药、不评价严重程度。',
     '可用症状表（id=名称）：' + pairs,
     '只输出 JSON，不要输出任何其它文字：',
-    '{"symptoms":["症状id"],"question":"要追问的一句话"}',
+    '{"symptoms":["症状id"],"ask":{"slot":"槽位","question":"要追问的一句话"}}',
     '规则：',
     '1. symptoms 只能从上面的症状表里选 id，一次最多 3 个，没有就给空数组。',
     '2. 用户说法模糊时选最接近的 id；完全对不上就不要猜。',
-    '3. question 只问症状（比如多久了、有没有发烧），不超过 40 字；不要问姓名、年龄、性别、住址。',
-    '4. 信息够用就给空 question，不要为了多聊而追问。',
-    '5. 不要输出病名、不要输出"可能是什么病"。'
+    '3. ask.slot 只能是 durationDays、fever、location、severity 之一；不需要追问时 ask 为 null。',
+    '4. ask.question 只问症状，不超过 40 字；不要问姓名、年龄、性别、住址。',
+    '5. 不要输出病名、不要输出"可能是什么病"，也不要输出 urgency、diagnosis、differential 等字段。',
+    '已采集槽位：' + JSON.stringify(slots) + '；仍缺少：' + (missing.length ? missing.join('、') : '无'),
+    '优先补缺少的槽位；已经问过的槽位不要重复问。'
   ].join('\n');
 }
 /* AGENT-CORE-END */
@@ -5217,8 +5334,25 @@ function agentBuildPrompt(dict){
   if (!log || !input || !sendBtn) return;
   if (typeof log.appendChild !== 'function' || typeof sendBtn.addEventListener !== 'function') return;
 
-  var state = { ids: new Set(), history: [], turns: 0, busy: false };
+  var state = { ids: new Set(), history: [], turns: 0, busy: false, slots: {}, asked: {}, asks: 0 };
   var MAX_TURNS = 6;
+
+  function agentNames(){
+    try { return (typeof CONDITIONS !== 'undefined' ? CONDITIONS : []).map(function (c) { return c.name; }); } catch (e) { return []; }
+  }
+
+  function renderState(){
+    var el = document.getElementById('agentState');
+    if (!el) return;
+    var ids = Array.from(state.ids).map(labelOf);
+    var missing = agentMissingSlots(state.slots).map(function (k) { return AGENT_SLOT_LABEL[k]; });
+    var left = Math.max(0, AGENT_ASK_LIMIT - state.asks);
+    var first = '已识别：' + (ids.length ? ids.join('、') : '暂无');
+    var rest = [];
+    if (state.ids.size >= 2 || left === 0) rest.push('信息足够，可直接出结果');
+    else if (missing.length) rest.push('还差：' + missing.join('、'));
+    el.innerHTML = '<b>' + esc(first) + '</b>' + (rest.length ? ' · ' + esc(rest.join(' · ')) : '');
+  }
 
   function esc(s){
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -5294,7 +5428,31 @@ function agentBuildPrompt(dict){
       tip.textContent = source;
       node.querySelector('.bubble').appendChild(tip);
     }
+    renderState();
     return node;
+  }
+
+  function askNext(ask){
+    var decided = agentAcceptAsk(ask, state.asked, state.asks, state.ids.size);
+    if (!decided.accept) return false;
+    var names = agentNames();
+    var q = agentSafeQuestion(decided.ask.question, names) || agentSlotQuestion(decided.ask.slot, names);
+    var opts = agentSlotOptions(decided.ask.slot);
+    var html = '<div>' + esc(q) + '</div>';
+    if (opts.length) {
+      html += '<div class="agent-opts">' + opts.map(function (o) {
+        return '<button type="button" class="agent-opt" data-opt="' + esc(o) + '">' + esc(o) + '</button>';
+      }).join('') + '</div>';
+    }
+    var node = addMsg('bot', html, true);
+    var btns = node.querySelectorAll ? node.querySelectorAll('.agent-opt') : [];
+    Array.prototype.forEach.call(btns || [], function (b) {
+      b.addEventListener('click', function () { send(b.getAttribute('data-opt')); });
+    });
+    state.asked[decided.ask.slot] = true;
+    state.asks += 1;
+    renderState();
+    return true;
   }
 
   function applyToResults(){
@@ -5333,16 +5491,19 @@ function agentBuildPrompt(dict){
       return;
     }
     mergeIds(ids);
+    renderState();
     addResult(ids, why || '以上由本地词表识别，未调用模型。');
   }
 
-  async function send(){
+  async function send(override){
     if (state.busy) return;
-    var text = (input.value || '').trim();
+    var text = String(override != null ? override : (input && input.value) || '').trim();
     if (!text) return;
     if (text.length > 300) text = text.slice(0, 300);
-    input.value = '';
+    if (input) input.value = '';
     addMsg('user', text);
+    state.slots = agentFillSlots(state.slots, text, null);
+    renderState();
 
     if (agentEmergencyHit(text)) {
       addMsg('alert', '你描述的情况可能是急症：请立即拨打 120 或到最近医院急诊，不要等线上结果。');
@@ -5359,8 +5520,8 @@ function agentBuildPrompt(dict){
     sendBtn.textContent = '识别中…';
 
     try {
-      var messages = [{ role: 'system', content: agentBuildPrompt(SYMPTOMS) }]
-        .concat(state.history.slice(-4))
+      var messages = [{ role: 'system', content: agentBuildPrompt(SYMPTOMS, { slots: state.slots, missing: agentMissingSlots(state.slots) }) }]
+        .concat(state.history.slice(-6))
         .concat([{ role: 'user', content: text }]);
 
       var resp = await fetch('/api/chat', {
@@ -5388,7 +5549,21 @@ function agentBuildPrompt(dict){
       var ids = agentPickIds(parsed.symptoms, SYMPTOMS);
       var added = mergeIds(ids);
 
-      if (parsed.question) addMsg('bot', parsed.question);
+      /* v2 停止条件：已有 ≥2 个症状，或追问次数用完 → 直接出结果 */
+      if (state.ids.size >= 2 || state.asks >= AGENT_ASK_LIMIT) {
+        renderState();
+        addResult(added, '');
+        return;
+      }
+
+      var names = agentNames();
+      var ask = parsed.ask ? { slot: parsed.ask.slot, question: agentSafeQuestion(parsed.ask.question, names) } : null;
+      if (ask && askNext(ask)) {
+        if (added.length) addResult(added, '');
+        return;
+      }
+
+      if (parsed.question) addMsg('bot', agentSafeQuestion(parsed.question, names));
 
       if (!added.length && !parsed.question) {
         addMsg('bot', '没听出新的症状。可以再补充一句，或者直接在下面勾选。');
@@ -5414,8 +5589,12 @@ function agentBuildPrompt(dict){
       state.ids = new Set();
       state.history = [];
       state.turns = 0;
+      state.slots = {};
+      state.asked = {};
+      state.asks = 0;
       log.innerHTML = '';
       greet();
+      renderState();
     });
   }
 

@@ -20,7 +20,7 @@ if (!m) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(
-  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt };',
+  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt, agentPickAsk: agentPickAsk, agentMissingSlots: agentMissingSlots, agentSafeQuestion: agentSafeQuestion, agentSlotQuestion: agentSlotQuestion, agentSlotOptions: agentSlotOptions, agentFillSlots: agentFillSlots, agentAcceptAsk: agentAcceptAsk, agentShouldCallModel: agentShouldCallModel, AGENT_SLOTS: AGENT_SLOTS };',
   sandbox
 );
 const api = sandbox.__api;
@@ -81,6 +81,53 @@ ok(html.indexOf("fetch('/api/chat'") >= 0, '走 /api/chat 代理');
 ok(html.indexOf('scoreConditions(Array.from(state.ids)') >= 0, '结果复用 scoreConditions');
 ok(html.indexOf('flagsFor(state.ids') >= 0, '危险信号复用 flagsFor');
 ok(html.indexOf('qwen-plus') >= 0, '指定文本模型 qwen-plus');
+
+/* ---- v2 槽位 / 追问 / 停止条件 ---- */
+const askOk = api.agentPickAsk({ slot: 'fever', question: '发烧吗？' });
+ok(askOk && askOk.slot === 'fever' && askOk.question === '发烧吗？', '合法 slot 保留');
+
+ok(api.agentPickAsk({ slot: 'diagnosis', question: '什么病？' }) === null, '非法 slot 被过滤');
+ok(api.agentPickAsk({ slot: 'fever', question: '' }) !== null, '空问题仍保留 slot');
+ok(api.agentPickAsk(null) === null, '空 ask 返回 null');
+
+ok(api.agentAcceptAsk({ slot: 'fever' }, {}, 0, 1).accept === true, '首轮可追问');
+ok(api.agentAcceptAsk({ slot: 'fever' }, { fever: true }, 1, 1).accept === false, '同一槽位只问一次');
+ok(api.agentAcceptAsk({ slot: 'fever' }, {}, 2, 1).accept === false, '问满 2 次停止');
+ok(api.agentAcceptAsk({ slot: 'fever' }, {}, 0, 2).accept === false, '已有 2 个症状直接出结果');
+
+ok(api.agentMissingSlots({}).length === 4, '空槽位全部缺失');
+ok(api.agentMissingSlots({ fever: 'yes', durationDays: 3 }).length === 2, '已填槽位不算缺');
+ok(api.agentMissingSlots({ fever: '' }).indexOf('fever') >= 0, '空字符串算缺失');
+
+ok(api.agentSafeQuestion('你可能是肺炎吗？', ['肺炎']) === '还有别的不舒服吗？', '追问含病名被替换');
+ok(api.agentSafeQuestion('多久了？', ['肺炎']) === '多久了？', '正常追问保留');
+
+const extra = api.agentParseReply('{"symptoms":[],"ask":{"slot":"fever","question":"发烧吗"},"diagnosis":"肺炎","urgency":"red","differential":["a"]}');
+ok(extra && !('diagnosis' in extra) && !('urgency' in extra) && !('differential' in extra), '多余字段被忽略');
+ok(extra && extra.ask && extra.ask.slot === 'fever', 'ask 被解析');
+ok(api.agentParseReply('{"symptoms":[],"ask":{"slot":"x"}}').ask.slot === 'x', '非法 slot 留到 accept 层过滤');
+
+ok(api.agentShouldCallModel('胸痛') === false, '急救词不调模型');
+ok(api.agentShouldCallModel('嗓子疼') === true, '普通输入调模型');
+ok(api.agentShouldCallModel('   ') === false, '空输入不调模型');
+
+const filled = api.agentFillSlots({}, '三天了，还发烧 38 度，主要在嗓子');
+ok(filled.durationDays === 3, '解析病程天数');
+ok(filled.fever === 'mid', '解析体温档');
+ok(filled.location === '嗓子', '解析部位');
+
+ok(api.agentFillSlots({ durationDays: 3 }, '没有发烧').durationDays === 3, '已填槽位不被覆盖');
+ok(api.agentFillSlots({}, '一个月了').durationDays === 30, '中文月份解析');
+
+const opts = api.agentSlotOptions('durationDays');
+ok(opts.length >= 3 && opts.length <= 4, '追问选项 3-4 个');
+
+ok(html.indexOf('id="agentState"') >= 0, '页面有状态行');
+ok(html.indexOf('agent-opts') >= 0, '页面有追问选项样式');
+ok(html.indexOf('agentFillSlots(state.slots') >= 0, '发送时填充槽位');
+ok(html.indexOf('state.asks >= AGENT_ASK_LIMIT') >= 0, '停止条件接入');
+ok(api.agentBuildPrompt(dict, { slots: { fever: 'yes' }, missing: ['durationDays'] }).indexOf('durationDays') >= 0, '提示词带缺失槽位');
+ok(api.AGENT_SLOTS.length === 4, '槽位白名单 4 个');
 
 console.log('对话式自查 ' + pass + '/' + (pass + fail) + ' 通过');
 if (fail > 0) {
