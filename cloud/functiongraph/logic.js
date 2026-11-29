@@ -88,6 +88,7 @@ const SYMPTOMS = {
 
   /* 皮肤 */
   rash:{label:'皮疹',group:'皮肤'},
+  annular_rash:{label:'环形、边界清楚的红斑',group:'皮肤'},
   itch:{label:'瘙痒',group:'皮肤'},
   hives:{label:'风团',group:'皮肤'},
   dry_skin:{label:'皮肤干燥脱屑',group:'皮肤'},
@@ -528,7 +529,7 @@ const CONDITIONS = [
   {
     id:'tinea_pedis', refs:[{title:'中国手癣和足癣诊疗指南（2017修订版）', org:'中华医学会皮肤性病学分会', year:2017, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'足癣 / 皮肤真菌感染', dept:'皮肤科', tag:'',
     summary:'趾间或足底脱屑、瘙痒、水疱，潮湿闷热环境易发，具有传染性。',
-    symptoms:{itch:1, dry_skin:0.8, rash:0.7, blister:0.3, interdigital_itch:0.4},
+    symptoms:{itch:1, dry_skin:0.8, rash:0.7, blister:0.3, interdigital_itch:0.4, annular_rash:0.35},
     core:['itch','dry_skin'],
     typicalDays:[14,28],
     care:['保持足部干燥，洗脚后擦干趾缝','穿透气鞋袜，袜子每天更换','不与他人共用拖鞋、毛巾、指甲刀','症状消失后继续用药 1 周，防止复发'],
@@ -887,7 +888,7 @@ const BODY_PARTS = [
   {
     id: 'skin', label: '全身 / 皮肤', view: 'all',
     groups: [
-      { name: '皮肤', ids: ['rash', 'itch', 'hives', 'blister', 'dry_skin'] },
+      { name: '皮肤', ids: ['rash', 'annular_rash', 'itch', 'hives', 'blister', 'dry_skin'] },
       { name: '全身', ids: ['fever', 'high_fever', 'persistent_high_fever', 'chills', 'fatigue', 'night_sweat', 'weight_loss', 'poor_appetite', 'pallor', 'dehydration', 'heat_exposure'] },
       { name: '情绪与睡眠', ids: ['insomnia', 'anxious', 'low_mood'] }
     ]
@@ -1106,6 +1107,7 @@ const SYMPTOM_ALIASES = {
 
   /* 皮肤 */
   rash: ['皮疹', '起疹子', '出疹子', '红疹', '身上起红点'],
+  annular_rash: ['环形红斑', '圈状红斑', '边界清楚的红斑', '一圈圈的红斑', '环状红疹'],
   itch: ['瘙痒', '皮肤痒', '身上痒', '发痒', '痒得厉害'],
   hives: ['风团', '荨麻疹', '风疙瘩', '起风包'],
   dry_skin: ['皮肤干燥', '脱皮', '脱屑', '皮肤干'],

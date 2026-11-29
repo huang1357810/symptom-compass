@@ -7,8 +7,9 @@ export const SYMPTOM_IDS = [
   'dry_cough', 'sputum', 'chest_tight', 'dyspnea', 'hemoptysis', 'wheeze', 'chest_pain', 'nausea',
   'vomiting', 'abdominal_pain', 'severe_abd', 'diarrhea', 'constipation', 'heartburn', 'bloating', 'gi_bleed',
   'dysphagia', 'rectal_bleeding', 'anal_pain', 'urinary_freq', 'dysuria', 'hematuria', 'flank_pain', 'dysmenorrhea',
-  'vaginal_discharge', 'pregnancy_bleed', 'rash', 'itch', 'hives', 'dry_skin', 'interdigital_itch', 'blister',
-  'joint_pain', 'joint_swelling', 'back_pain', 'neck_pain', 'myalgia', 'insomnia', 'anxious', 'low_mood',
-  'palpitation', 'numbness', 'weakness_one_side', 'speech_diff', 'seizure', 'confusion', 'syncope', 'stiff_neck',
-  'purulent_discharge', 'oral_ulcer', 'epigastric_pain', 'hand_foot_rash', 'heat_exposure', 'rib_pain', 'chest_wall_pain', 'belching',
+  'vaginal_discharge', 'pregnancy_bleed', 'rash', 'annular_rash', 'itch', 'hives', 'dry_skin', 'interdigital_itch',
+  'blister', 'joint_pain', 'joint_swelling', 'back_pain', 'neck_pain', 'myalgia', 'insomnia', 'anxious',
+  'low_mood', 'palpitation', 'numbness', 'weakness_one_side', 'speech_diff', 'seizure', 'confusion', 'syncope',
+  'stiff_neck', 'purulent_discharge', 'oral_ulcer', 'epigastric_pain', 'hand_foot_rash', 'heat_exposure', 'rib_pain', 'chest_wall_pain',
+  'belching',
 ];
