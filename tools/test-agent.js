@@ -20,7 +20,7 @@ if (!m) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(
-  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt, agentPickAsk: agentPickAsk, agentMissingSlots: agentMissingSlots, agentSafeQuestion: agentSafeQuestion, agentSlotQuestion: agentSlotQuestion, agentSlotOptions: agentSlotOptions, agentFillSlots: agentFillSlots, agentSlotsToSymptoms: agentSlotsToSymptoms, agentAcceptAsk: agentAcceptAsk, agentShouldCallModel: agentShouldCallModel, AGENT_SLOTS: AGENT_SLOTS };',
+  m[1] + '\nthis.__api = { agentEmergencyHit: agentEmergencyHit, agentParseReply: agentParseReply, agentPickIds: agentPickIds, agentBuildPrompt: agentBuildPrompt, agentPickAsk: agentPickAsk, agentMissingSlots: agentMissingSlots, agentSafeQuestion: agentSafeQuestion, agentSlotQuestion: agentSlotQuestion, agentSlotOptions: agentSlotOptions, agentFillSlots: agentFillSlots, agentSlotsToSymptoms: agentSlotsToSymptoms, agentEffectiveIds: agentEffectiveIds, agentAcceptAsk: agentAcceptAsk, agentShouldCallModel: agentShouldCallModel, AGENT_SLOTS: AGENT_SLOTS };',
   sandbox
 );
 const api = sandbox.__api;
@@ -78,8 +78,8 @@ ok(html.indexOf('id="agentCard"') >= 0, '页面有 agentCard');
 ok(html.indexOf('id="agentLog"') >= 0, '页面有 agentLog');
 ok(html.indexOf('id="agentSend"') >= 0, '页面有发送按钮');
 ok(html.indexOf("fetch('/api/chat'") >= 0, '走 /api/chat 代理');
-ok(html.indexOf('scoreConditions(Array.from(state.ids)') >= 0, '结果复用 scoreConditions');
-ok(html.indexOf('flagsFor(state.ids') >= 0, '危险信号复用 flagsFor');
+ok(html.indexOf('scoreConditions(effective') >= 0, '结果复用 scoreConditions');
+ok(html.indexOf('flagsFor(new Set(effective)') >= 0, '危险信号复用 flagsFor');
 ok(html.indexOf('qwen-plus') >= 0, '指定文本模型 qwen-plus');
 
 /* ---- v2 槽位 / 追问 / 停止条件 ---- */
@@ -153,8 +153,16 @@ ok(api.agentFillSlots({}, '发热').fever === 'yes', '发热判 yes');
 ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '39 度')).indexOf('high_fever') >= 0, '39 度端到端产生 high_fever');
 ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '38 度')).indexOf('fever') >= 0, '38 度端到端产生 fever');
 ok(api.agentSlotsToSymptoms(api.agentFillSlots({}, '没有发烧')).length === 0, '没发烧端到端不产生症状');
-ok(html.indexOf('mergeIds(agentSlotsToSymptoms(state.slots))') >= 0, '发送时合并槽位症状');
+ok(html.indexOf('state.slotIds = new Set(agentSlotsToSymptoms(state.slots))') >= 0, '发送时全量替换派生集合');
 ok(html.indexOf('slotDays !== null ? slotDays : answerDays') >= 0, 'ctx 优先使用槽位病程');
+
+/* ---- v3.1 派生症状可撤回 ---- */
+ok(api.agentEffectiveIds([], api.agentSlotsToSymptoms({ fever: 'high' })).indexOf('high_fever') >= 0, '39度→合并集合含 high_fever');
+ok(api.agentEffectiveIds([], api.agentSlotsToSymptoms({ fever: 'none' })).length === 0, '改口没发烧→合并集合为空');
+ok(api.agentEffectiveIds([], api.agentSlotsToSymptoms({ fever: 'high' })).indexOf('fever') === -1, '高热时不同时保留 fever');
+ok(api.agentEffectiveIds(['fever'], ['high_fever']).join(',') === 'high_fever', '显式 fever 被高热覆盖');
+ok(api.agentEffectiveIds(['sore_throat'], ['high_fever']).length === 2, '显式症状与派生症状取并集');
+ok(html.indexOf('state.slotIds = new Set()') >= 0, '重置清空派生集合');
 
 console.log('对话式自查 ' + pass + '/' + (pass + fail) + ' 通过');
 if (fail > 0) {

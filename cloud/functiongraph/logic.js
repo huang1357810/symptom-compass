@@ -5323,6 +5323,15 @@ function agentSlotsToSymptoms(slots){
   return [];
 }
 
+/* v3.1：评分用的合并集合 = 显式症状 ∪ 体温派生；同一体温维度只保留最终值（高热覆盖发热） */
+function agentEffectiveIds(explicitIds, slotIds){
+  var out = new Set();
+  (explicitIds || []).forEach(function (id) { out.add(id); });
+  (slotIds || []).forEach(function (id) { out.add(id); });
+  if (out.has('high_fever')) out.delete('fever');
+  return Array.from(out);
+}
+
 function agentAcceptAsk(ask, asked, asks, symptomCount){
   var a = agentPickAsk(ask);
   if (!a) return { accept: false, reason: 'bad_slot' };
@@ -5374,7 +5383,7 @@ function agentBuildPrompt(dict, extras){
   if (!log || !input || !sendBtn) return;
   if (typeof log.appendChild !== 'function' || typeof sendBtn.addEventListener !== 'function') return;
 
-  var state = { ids: new Set(), history: [], turns: 0, busy: false, slots: {}, asked: {}, asks: 0 };
+  var state = { ids: new Set(), slotIds: new Set(), history: [], turns: 0, busy: false, slots: {}, asked: {}, asks: 0 };
   var MAX_TURNS = 6;
 
   function agentNames(){
@@ -5384,12 +5393,16 @@ function agentBuildPrompt(dict, extras){
   function renderState(){
     var el = document.getElementById('agentState');
     if (!el) return;
-    var ids = Array.from(state.ids).map(labelOf);
+    var effective = agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds));
+    var parts = effective.map(function (id) {
+      var fromSlot = state.slotIds.has(id) && !state.ids.has(id);
+      return labelOf(id) + (fromSlot ? '（体温）' : '');
+    });
     var missing = agentMissingSlots(state.slots).map(function (k) { return AGENT_SLOT_LABEL[k]; });
     var left = Math.max(0, AGENT_ASK_LIMIT - state.asks);
-    var first = '已识别：' + (ids.length ? ids.join('、') : '暂无');
+    var first = '已识别：' + (parts.length ? parts.join('、') : '暂无');
     var rest = [];
-    if (state.ids.size >= 2 || left === 0) rest.push('信息足够，可直接出结果');
+    if (effective.length >= 2 || left === 0) rest.push('信息足够，可直接出结果');
     else if (missing.length) rest.push('还差：' + missing.join('、'));
     el.innerHTML = '<b>' + esc(first) + '</b>' + (rest.length ? ' · ' + esc(rest.join(' · ')) : '');
   }
@@ -5429,10 +5442,11 @@ function agentBuildPrompt(dict, extras){
 
   function addResult(ids, source){
     var c = ctx();
+    var effective = agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds));
     var results = [];
-    try { results = scoreConditions(Array.from(state.ids), new Set(), c) || []; } catch (e) { results = []; }
+    try { results = scoreConditions(effective, new Set(), c) || []; } catch (e) { results = []; }
     var flags = [];
-    try { flags = flagsFor(state.ids, c) || []; } catch (e) { flags = []; }
+    try { flags = flagsFor(new Set(effective), c) || []; } catch (e) { flags = []; }
 
     var html = '';
     if (ids.length) {
@@ -5475,7 +5489,7 @@ function agentBuildPrompt(dict, extras){
   }
 
   function askNext(ask){
-    var decided = agentAcceptAsk(ask, state.asked, state.asks, state.ids.size);
+    var decided = agentAcceptAsk(ask, state.asked, state.asks, agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds)).length);
     if (!decided.accept) return false;
     var names = agentNames();
     var q = agentSafeQuestion(decided.ask.question, names) || agentSlotQuestion(decided.ask.slot, names);
@@ -5504,7 +5518,7 @@ function agentBuildPrompt(dict, extras){
         var c = chipMap[id];
         if (c) { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); }
       });
-      state.ids.forEach(function (id) {
+      agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds)).forEach(function (id) {
         selected.add(id);
         var c = chipMap[id];
         if (c) { c.classList.add('on'); c.setAttribute('aria-pressed', 'true'); }
@@ -5544,16 +5558,16 @@ function agentBuildPrompt(dict, extras){
     if (text.length > 300) text = text.slice(0, 300);
     if (input) input.value = '';
     addMsg('user', text);
-    state.slots = agentFillSlots(state.slots, text, null);
-    renderState();
-    /* v3：体温槽位转成症状再进评分；none 不产生症状 */
-    mergeIds(agentSlotsToSymptoms(state.slots));
-    renderState();
 
     if (agentEmergencyHit(text)) {
       addMsg('alert', '你描述的情况可能是急症：请立即拨打 120 或到最近医院急诊，不要等线上结果。');
       return;
     }
+
+    /* v3.1：先算新槽位再全量替换派生集合（改口可撤回）；急救返回前不写持久状态 */
+    state.slots = agentFillSlots(state.slots, text, null);
+    state.slotIds = new Set(agentSlotsToSymptoms(state.slots));
+    renderState();
 
     if (state.turns >= MAX_TURNS) {
       addMsg('bot', '我们已经聊了几轮，再问下去帮助不大。建议直接在下面勾选症状，看完整分析。');
@@ -5595,7 +5609,7 @@ function agentBuildPrompt(dict, extras){
       var added = mergeIds(ids);
 
       /* v2 停止条件：已有 ≥2 个症状，或追问次数用完 → 直接出结果 */
-      if (state.ids.size >= 2 || state.asks >= AGENT_ASK_LIMIT) {
+      if (agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds)).length >= 2 || state.asks >= AGENT_ASK_LIMIT) {
         renderState();
         addResult(added, '');
         return;
@@ -5632,6 +5646,7 @@ function agentBuildPrompt(dict, extras){
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
       state.ids = new Set();
+      state.slotIds = new Set();
       state.history = [];
       state.turns = 0;
       state.slots = {};

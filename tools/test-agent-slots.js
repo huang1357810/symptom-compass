@@ -57,7 +57,7 @@ ok(e2eNone.length === 0, '没有发烧 → 不产生症状');
 const e2e37 = api.agentFillSlots({}, '37 度');
 ok(e2e37.fever !== 'mid' && e2e37.fever !== 'yes' && e2e37.fever !== 'high', '37 度不判为发烧');
 
-ok(html.indexOf('mergeIds(agentSlotsToSymptoms(state.slots))') >= 0, 'send() 已合并槽位症状');
+ok(html.indexOf('state.slotIds = new Set(agentSlotsToSymptoms(state.slots))') >= 0, 'send() 已合并槽位症状');
 ok(html.indexOf('slotDays !== null ? slotDays : answerDays') >= 0, 'ctx() 优先使用槽位病程');
 
 console.log('对话槽位 ' + pass + '/' + (pass + fail) + ' 通过');
