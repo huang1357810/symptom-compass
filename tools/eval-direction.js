@@ -46,7 +46,9 @@ const HISTORY = [
   { tag: '阶段 5 · 阈值网格（审计前）', algo: 'minScore 0.12–0.30', trainHit1: 0.9571, holdoutHit1: 0.8667,
     trainHit3: 1, holdoutHit3: 1, trainMrr: 0.9762, holdoutMrr: 0.9333, note: '暂保持 0.18；未在审计后数据上重跑网格' },
   { tag: '阶段 6 · 分母回退 + 证据降权', algo: 'IDF+smooth / evidence ×0.55', trainHit1: 0.9571, holdoutHit1: 0.8667,
-    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '已启用：优先 Top3 合理性；holdout Hit@3 100%→96.7%（≥70% 达标），手足口病/中暑被挤出 Top3' }
+    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '已启用：优先 Top3 合理性；holdout Hit@3 100%→96.7%（≥70% 达标），手足口病/中暑被挤出 Top3' },
+  { tag: '阶段 7 · 补齐典型病程', algo: 'typicalDays ±15%（ageDuration=true 试跑）', trainHit1: 0.8571, holdoutHit1: 0.8000,
+    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9214, holdoutMrr: 0.8833, note: '未启用：补齐 20 条 typicalDays 后 holdout Hit@1 86.7%→80.0%、Hit@3 持平 96.7%，未满足「两项均不降且一项严格提升」；ageDuration 保持 false' }
 ];
 
 const html = fs.readFileSync(HTML, 'utf8');
