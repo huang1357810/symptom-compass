@@ -21,6 +21,7 @@ import {
 } from './auth.mjs';
 import { extractSymptoms } from './nlu-llm.mjs';
 import { analyzeSkin, SKIN_PROMPT_VERSION } from './skin-ai.mjs';
+import { sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth } from './validate.mjs';
 import evalsSeed from './evals-seed.json';
 
 const MAX_TEXT = 300;
@@ -651,12 +652,10 @@ async function handleSkinAnalyze(request, env) {
 
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonNoStore({ ok: false, error: 'bad_json' }, 400); }
-  const stage = body && body.stage === 'questions' ? 'questions' : 'analysis';
-  const image = String((body && body.image) || '');
-  if (!/^data:image\/(jpeg|png|webp);base64,/.test(image)) {
-    return jsonNoStore({ ok: false, error: 'bad_image' }, 400);
-  }
-  if (image.length > 8 * 1024 * 1024) return jsonNoStore({ ok: false, error: 'image_too_large' }, 413);
+  const skin = sanitizeSkin(body);
+  if (!skin.ok) return jsonNoStore({ ok: false, error: skin.error }, skin.status || 400);
+  const stage = skin.stage;
+  const image = skin.image;
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (await skinRateLimited(env, ip)) return jsonNoStore({ ok: false, error: 'too_many' }, 429);
@@ -664,9 +663,9 @@ async function handleSkinAnalyze(request, env) {
   const result = await analyzeSkin(env, {
     stage: stage,
     image: image,
-    text: String((body && body.text) || '').slice(0, 300),
-    features: body && body.features ? body.features : null,
-    answers: body && body.answers ? body.answers : null
+    text: skin.text,
+    features: skin.features,
+    answers: skin.answers
   });
   if (!result) return jsonNoStore({ ok: false, error: 'ai_unavailable' }, 502);
   return jsonNoStore({ ok: true, result: result, promptVersion: SKIN_PROMPT_VERSION });
@@ -698,28 +697,9 @@ async function handleChat(request, env) {
   let body = null;
   try { body = JSON.parse(raw); } catch (e) { return jsonNoStore({ ok: false, error: 'JSON 格式错误' }, 400); }
 
-  const messages = body && body.messages;
-  if (!Array.isArray(messages) || !messages.length || messages.length > CHAT_MAX_MESSAGES) {
-    return jsonNoStore({ ok: false, error: 'messages 必须是 1–12 条的数组' }, 400);
-  }
-  for (const m of messages) {
-    if (!m || typeof m !== 'object' || typeof m.role !== 'string') {
-      return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
-    }
-    const c = m.content;
-    if (typeof c === 'string') {
-      if (c.length > CHAT_MAX_CONTENT) return jsonNoStore({ ok: false, error: '单条内容过长' }, 400);
-    } else if (Array.isArray(c)) {
-      for (const part of c) {
-        if (!part || typeof part !== 'object') return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
-        if (part.type === 'text' && String(part.text || '').length > CHAT_MAX_CONTENT) {
-          return jsonNoStore({ ok: false, error: '单条内容过长' }, 400);
-        }
-      }
-    } else {
-      return jsonNoStore({ ok: false, error: 'messages 结构不合法' }, 400);
-    }
-  }
+  const chat = sanitizeChat(body, [env.LLM_MODEL]);
+  if (!chat.ok) return jsonNoStore({ ok: false, error: chat.error }, chat.status || 400);
+  const messages = chat.messages;
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (await chatRateLimited(env, ip)) {
@@ -727,7 +707,7 @@ async function handleChat(request, env) {
   }
 
   const base = String(env.LLM_BASE || env.LLM_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
-  const model = (body && body.model) || env.LLM_MODEL || 'qwen-vl-max';
+  const model = chat.model || env.LLM_MODEL || 'qwen-vl-max';
   const ctrl = new AbortController();
   const timer = setTimeout(function () { ctrl.abort(); }, 25000);
   try {
@@ -740,8 +720,8 @@ async function handleChat(request, env) {
       body: JSON.stringify({
         model: model,
         messages: messages,
-        temperature: typeof body.temperature === 'number' ? body.temperature : 0,
-        max_tokens: typeof body.max_tokens === 'number' ? body.max_tokens : undefined
+        temperature: chat.temperature,
+        max_tokens: chat.max_tokens
       }),
       signal: ctrl.signal
     });
@@ -771,8 +751,9 @@ async function handleNlu(request, env) {
 
   let body = null;
   try { body = await request.json(); } catch (e) { return jsonNoStore({ ok: false, error: 'bad_json' }, 400); }
-  const text = String((body && body.text) || '').slice(0, 200);
-  if (!text.trim()) return jsonNoStore({ ok: false, error: 'empty' }, 400);
+  const nlu = sanitizeNlu(body);
+  if (!nlu.ok) return jsonNoStore({ ok: false, error: nlu.error }, nlu.status || 400);
+  const text = nlu.text;
 
   /* 诊断字段：只暴露布尔与配置项，不泄露密钥内容 */
   const diag = {
@@ -840,6 +821,7 @@ export default {
     if (url.pathname === '/api/evals/latest') return handleEvals(env);
     if (url.pathname === '/api/evals/publish') return handleEvalsPublish(request, url, env);
     if (url.pathname === '/api/metrics/event') return handleMetrics(request, env);
+    if (url.pathname === '/api/health') return jsonNoStore(buildHealth(env));
 
     if (url.pathname.indexOf('/api/auth/') === 0 || url.pathname === '/api/account/delete') {
       return handleAuth(request, url, env);

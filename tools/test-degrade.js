@@ -42,6 +42,7 @@ async function loadWorker() {
   const { summarizeFeedback } = await import(pathToFileURL(path.join(ROOT, 'worker', 'feedback-stats.mjs')).href);
   const { validateEvals } = await import(pathToFileURL(path.join(ROOT, 'worker', 'evals-schema.mjs')).href);
   const evalsSeed = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker', 'evals-seed.json'), 'utf8'));
+  const validate = await import(pathToFileURL(path.join(ROOT, 'worker', 'validate.mjs')).href);
 
   let src = fs.readFileSync(path.join(ROOT, 'worker', 'index.js'), 'utf8');
   src = src.replace(/^import \{ summarizeFeedback \} from '\.\/feedback-stats\.mjs';$/m, '');
@@ -50,6 +51,7 @@ async function loadWorker() {
   src = src.replace(/^import evalsSeed from '\.\/evals-seed\.json';$/m, '');
   src = src.replace(/^import \{ extractSymptoms \} from '\.\/nlu-llm\.mjs';$/m, '');
   src = src.replace(/^import \{ analyzeSkin, SKIN_PROMPT_VERSION \} from '\.\/skin-ai\.mjs';$/m, '');
+  src = src.replace(/^import \{ sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth \} from '\.\/validate\.mjs';$/m, '');
   src = src.replace('export default {', 'globalThis.__worker = {');
 
   const sandbox = Object.assign({}, globalThis, {
@@ -67,6 +69,8 @@ async function loadWorker() {
     listUsers: auth.listUsers, userFeedback: auth.userFeedback,
     getCookie: auth.getCookie, sessionCookie: auth.sessionCookie,
     clearCookie: auth.clearCookie, jsonNoStore: auth.jsonNoStore,
+    sanitizeChat: validate.sanitizeChat, sanitizeNlu: validate.sanitizeNlu,
+    sanitizeSkin: validate.sanitizeSkin, buildHealth: validate.buildHealth,
     __worker: null
   });
   vm.createContext(sandbox);

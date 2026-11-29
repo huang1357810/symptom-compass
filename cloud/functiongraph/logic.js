@@ -2217,7 +2217,7 @@ const CLOUD = { enabled: false, endpoint: '/api/triage' };
 
 async function detectCloud(){
   try {
-    const resp = await fetch('/api/triage/health', { cache: 'no-store' });
+    const resp = await fetch('/api/health', { cache: 'no-store' });
     if (!resp.ok) return;
     const data = await resp.json();
     if (data && data.ok === true){
