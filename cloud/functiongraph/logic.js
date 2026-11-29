@@ -82,6 +82,7 @@ const SYMPTOMS = {
   dysuria:{label:'尿痛',group:'泌尿生殖'},
   hematuria:{label:'血尿',group:'泌尿生殖'},
   flank_pain:{label:'腰侧痛',group:'泌尿生殖'},
+  radiating_flank_pain:{label:'腰痛向会阴或下腹放射',group:'泌尿生殖'},
   dysmenorrhea:{label:'经期下腹痛',group:'泌尿生殖'},
   vaginal_discharge:{label:'白带异常',group:'泌尿生殖'},
   pregnancy_bleed:{label:'孕期出血/腹痛',group:'泌尿生殖'},
@@ -324,7 +325,7 @@ const CONDITIONS = [
   {
     id:'kidney_stone', refs:[{title:'中国泌尿外科和男科疾病诊断治疗指南（2019版）', org:'中华医学会泌尿外科学分会', year:2019, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'泌尿系结石', dept:'泌尿外科 / 急诊', tag:'疼痛剧烈',
     summary:'突发腰侧绞痛，可向会阴部放射，常伴血尿、恶心呕吐。',
-    symptoms:{flank_pain:1, hematuria:0.7, nausea:0.5, abdominal_pain:0.5, urinary_freq:0.4, vomiting:0.3},
+    symptoms:{flank_pain:1, hematuria:0.7, nausea:0.5, abdominal_pain:0.5, urinary_freq:0.4, vomiting:0.3, radiating_flank_pain:0.4},
     core:['flank_pain'],
     typicalDays:[1,14],
     care:['无呕吐时大量饮水','记录疼痛位置和尿量','小结石可能自行排出，但需医生确认','不要热敷腹部，可能加重不适'],
@@ -879,7 +880,7 @@ const BODY_PARTS = [
   },
   {
     id: 'lowback', label: '腰部、肾区', view: 'back',
-    groups: [{ name: '腰部、肾区', ids: ['back_pain', 'flank_pain', 'urinary_freq', 'dysuria', 'hematuria'] }]
+    groups: [{ name: '腰部、肾区', ids: ['back_pain', 'flank_pain', 'radiating_flank_pain', 'urinary_freq', 'dysuria', 'hematuria'] }]
   },
   {
     id: 'glute', label: '臀部、肛周', view: 'back',
@@ -1101,6 +1102,7 @@ const SYMPTOM_ALIASES = {
   dysuria: ['尿痛', '小便疼', '排尿痛', '尿尿疼', '小便痛'],
   hematuria: ['血尿', '尿血', '小便带血', '尿液发红'],
   flank_pain: ['腰侧痛', '侧腰痛', '腰两边疼', '肾区痛'],
+  radiating_flank_pain: ['腰痛往下面窜', '腰疼放射到会阴', '腰痛连着下腹', '腰侧痛往小腹串', '腰痛往下放射'],
   dysmenorrhea: ['痛经', '经期腹痛', '月经痛', '来大姨妈疼', '例假疼'],
   vaginal_discharge: ['白带异常', '白带多', '白带发黄', '白带异味', '白带有味'],
   pregnancy_bleed: ['孕期出血', '怀孕出血', '孕期腹痛', '怀孕见红', '孕早期出血'],
