@@ -1357,6 +1357,7 @@ const SYMPTOMS = {
   congestion:{label:'鼻塞',group:'头面'},
   runny_nose:{label:'流涕',group:'头面'},
   sneeze:{label:'打喷嚏',group:'头面'},
+  nasal_itch:{label:'鼻痒',group:'头面'},
   smell_loss:{label:'嗅觉/味觉减退',group:'头面'},
   facial_pain:{label:'面部压痛',group:'头面'},
   toothache:{label:'牙痛',group:'头面'},
@@ -1475,7 +1476,7 @@ const CONDITIONS = [
   {
     id:'allergic_rhinitis', refs:[{title:'中国变应性鼻炎诊断和治疗指南（2022年，修订版）', org:'中华医学会耳鼻咽喉头颈外科学分会', year:2022, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'过敏性鼻炎', dept:'耳鼻喉科 / 变态反应科', tag:'反复发作',
     summary:'接触花粉、尘螨后出现阵发性喷嚏、清水样鼻涕，常伴眼痒，脱离环境可缓解。',
-    symptoms:{sneeze:1, runny_nose:1, congestion:0.9, eye_itch:0.7, itch:0.3, dry_cough:0.2, smell_loss:0.3},
+    symptoms:{sneeze:1, runny_nose:1, congestion:0.9, eye_itch:0.7, itch:0.3, dry_cough:0.2, smell_loss:0.3, nasal_itch:0.35},
     core:['sneeze','runny_nose'],
     typicalDays:[0,90],
     keyNegatives:['fever'],
@@ -2151,7 +2152,7 @@ const BODY_PARTS = [
     groups: [
       { name: '头面', ids: ['headache', 'throbbing_headache', 'thunderclap_headache', 'dizziness', 'syncope', 'facial_pain', 'photophobia', 'vision_blur'] },
       { name: '眼', ids: ['eye_pain', 'eye_red', 'eye_itch', 'eye_discharge'] },
-      { name: '耳鼻', ids: ['ear_pain', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'smell_loss', 'purulent_discharge'] },
+      { name: '耳鼻', ids: ['ear_pain', 'tinnitus', 'hearing_loss', 'congestion', 'runny_nose', 'sneeze', 'nasal_itch', 'smell_loss', 'purulent_discharge'] },
       { name: '口腔咽喉', ids: ['sore_throat', 'toothache', 'oral_ulcer', 'dysphagia'] }
     ]
   },
@@ -2372,6 +2373,7 @@ const SYMPTOM_ALIASES = {
   congestion: ['鼻塞', '鼻子不通', '鼻子堵', '鼻子塞'],
   runny_nose: ['流涕', '流鼻涕', '鼻涕', '清鼻涕', '流清鼻'],
   sneeze: ['打喷嚏', '喷嚏', '老打喷嚏'],
+  nasal_itch: ['鼻痒', '鼻子痒', '鼻子发痒', '鼻腔痒'],
   smell_loss: ['嗅觉减退', '闻不到', '闻不出', '味觉减退', '尝不出', '没有嗅觉', '失去嗅觉'],
   facial_pain: ['面部压痛', '脸疼', '面部胀痛', '眼眶胀痛', '颧骨疼', '脸胀', '脸一按就疼', '一按就疼', '脸上按着疼', '脸颊疼'],
   toothache: ['牙痛', '牙疼', '牙齿疼', '牙齿痛'],
