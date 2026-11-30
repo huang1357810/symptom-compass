@@ -22,14 +22,16 @@ const CHECK = args.includes('--check');
 const tagArg = args.find(a => a.startsWith('--tag='));
 const TAG = tagArg ? tagArg.slice('--tag='.length) : '';
 
-/* 阶段 0 基线（首次运行后固定，用于 --check 与对比表） */
+/* 方向评测基线（阶段 9 扩样后重新固定，用于 --check 与对比表）
+   注意：holdout 集合已由 30 条扩到 97 条，扩样前后的 holdout 数字不可直接比较 */
 const BASELINE = {
   trainHit1: 0.9571, trainHit3: 0.9857, trainMrr: 0.9714,
-  holdoutHit1: 0.8333, holdoutHit3: 0.9667, holdoutMrr: 0.9000
+  holdoutHit1: 0.8969, holdoutHit3: 0.9485, holdoutMrr: 0.9227
 };
 
 /* 历史阶段（人工维护：每阶段实测后追加，回退的保留并注明原因）
-   数据基于 2026-11-23 的 100 条评测集；gold 已按 docs/eval-gold-audit.md 修正 10 条 */
+   阶段 0–8 基于 2026-11-23 的 100 条评测集（gold 已按 docs/eval-gold-audit.md 修正 10 条）；
+   阶段 9 起并入 67 条人工确认候选，评测集扩为 167 条（holdout 30→97），扩样前后 holdout 不可直接比较 */
 const HISTORY = [
   { tag: '阶段 0 · 基线（gold 审计后）', algo: 'hit / total', trainHit1: 0.9571, holdoutHit1: 0.8333,
     trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9000, note: '修正 10 条 gold 后重算' },
@@ -50,7 +52,9 @@ const HISTORY = [
   { tag: '阶段 7 · 补齐典型病程', algo: 'typicalDays ±15%（ageDuration=true 试跑）', trainHit1: 0.8571, holdoutHit1: 0.8000,
     trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9214, holdoutMrr: 0.8833, note: '未启用：补齐 20 条 typicalDays 后 holdout Hit@1 86.7%→80.0%、Hit@3 持平 96.7%，未满足「两项均不降且一项严格提升」；ageDuration 保持 false' },
   { tag: '阶段 8 · 新增 6 个高判别症状', algo: 'throbbing_headache/nasal_itch/ear_fullness/interdigital_itch/annular_rash/radiating_flank_pain（权重 0.30–0.40）', trainHit1: 0.9571, holdoutHit1: 0.8667,
-    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率' }
+    trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率' },
+  { tag: '阶段 9 · 评测集扩样（holdout 30→97）', algo: '当前代码 / 并入 67 条人工确认候选（全 holdout）', trainHit1: 0.9571, holdoutHit1: 0.8969,
+    trainHit3: 0.9857, holdoutHit3: 0.9485, trainMrr: 0.9714, holdoutMrr: 0.9227, note: '评测集 100→167 条（train 70 不变 / holdout 30→97）。holdout 集合已变，扩样前后 holdout 数字不可直接比较（分母 30→97，且新增样本覆盖大量易混对与 6 个新症状）；train 数字不变' }
 ];
 
 const html = fs.readFileSync(HTML, 'utf8');
