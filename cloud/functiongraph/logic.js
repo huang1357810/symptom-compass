@@ -4728,7 +4728,7 @@ async function showResults(){
         '</div>';
     }
   } else {
-    list.innerHTML = (degraded ? degradedHint : hintHtml) + results.map((c, i) => renderCondition(c, i)).join('');
+    list.innerHTML = (degraded ? degradedHint + hintHtml : hintHtml) + results.map((c, i) => renderCondition(c, i)).join('');
   }
 
   document.getElementById('intake').classList.add('hidden');
