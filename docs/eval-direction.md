@@ -8,8 +8,8 @@
 | 分组 | 条数 | Hit@1 | Hit@3 | MRR |
 | --- | --- | --- | --- | --- |
 | train | 70 | 95.7% | 98.6% | 0.9714 |
-| holdout | 62 | 87.1% | 91.9% | 0.8952 |
-| 全部 | 132 | 91.7% | 95.5% | 0.9356 |
+| holdout | 62 | 90.3% | 96.8% | 0.9355 |
+| 全部 | 132 | 93.2% | 97.7% | 0.9545 |
 
 ## 改动前后对比
 
@@ -57,7 +57,7 @@
 
 典型变化：咽痛+发热的「手足口病」被挤出 Top3，由流感/感冒补位；头痛+恶心的「中暑」被挤出。
 
-## 错例（gold 未进 Top1，共 11 条）
+## 错例（gold 未进 Top1，共 9 条）
 
 | 编号 | 分组 | 输入症状 | gold | 当前 Top1 | 排名 |
 | --- | --- | --- | --- | --- | --- |
@@ -68,7 +68,5 @@
 | d085 | train | fever + dry_cough | pneumonia | 急性支气管炎 | 未进 Top8 |
 | d087 | train | dry_cough + night_sweat | bronchitis | 肺结核（需排查） | 第 2 位 |
 | d090 | holdout | flank_pain + hematuria | uti | 泌尿系结石 | 未进 Top8 |
-| d106 | holdout | nasal_itch + eye_itch | allergic_rhinitis | （无匹配） | 未进 Top8 |
+| d106 | holdout | nasal_itch + eye_itch | allergic_rhinitis | 结膜炎 | 第 2 位 |
 | d112 | holdout | fever + chest_tight | pneumonia | 流行性感冒 | 未进 Top8 |
-| d129 | holdout | radiating_flank_pain + hematuria | kidney_stone | （无匹配） | 未进 Top8 |
-| d144 | holdout | ear_fullness + hearing_loss | otitis | （无匹配） | 未进 Top8 |

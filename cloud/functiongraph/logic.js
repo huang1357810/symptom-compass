@@ -1521,15 +1521,29 @@ function scoreConditions(selectedIds, negatedIds, ctx){
   });
 
   const minScore = typeof RANK_FLAGS.minScore === 'number' ? RANK_FLAGS.minScore : 0.18;
-  return scored
+  const evidenceGate = c => !(RANK_FLAGS.coreBonus === true && !c.coreAll && c.hitRaw < 0.8);
+  const byScore = (a, b) => b.score - a.score || b.matched.length - a.matched.length;
+
+  const normal = scored
     .filter(c => {
       if (c.matched.length < minHit) return false;
       /* 阶段 3：证据门槛，core 全部命中可豁免 */
-      if (RANK_FLAGS.coreBonus === true && !c.coreAll && c.hitRaw < 0.8) return false;
+      if (!evidenceGate(c)) return false;
       return c.score >= minScore && (c.coreHit || c.score >= 0.5);
     })
-    .sort((a, b) => b.score - a.score || b.matched.length - a.matched.length)
+    .sort(byScore)
     .slice(0, 8);
+  if (normal.length) return normal;
+
+  /* 空结果兜底（本轮新增）：只报新症状时 core 未命中且分数不足 0.5，
+     正常门槛会把全部病种剔除。此时去掉「coreHit 或 score>=0.5」的强制要求，
+     仅保留 score>=minScore（0.18 不变）与原有证据门槛，取 Top3 作为低置信度结果，
+     并在对象上标记 degraded:true 供前端改写标题与提示；仍为空则原样返回空数组。 */
+  return scored
+    .filter(c => c.matched.length >= minHit && evidenceGate(c) && c.score >= minScore)
+    .sort(byScore)
+    .slice(0, 3)
+    .map(c => Object.assign({}, c, { degraded: true }));
 }
 
 function gradeOf(score){
@@ -1537,6 +1551,10 @@ function gradeOf(score){
   if (score >= 0.42) return ['中等吻合', ''];
   return ['吻合度较低', ''];
 }
+
+/* 空结果降级兜底的前端文案（scoreConditions 返回 degraded:true 时使用） */
+const DEGRADED_TITLE = '可能方向（吻合度较低）';
+const DEGRADED_HINT = '描述的症状不够典型，建议补充部位、病程或体温，或直接就医评估。';
 
 /* =========================================================
    用户档案（只存在本机 localStorage）与关心提醒
@@ -4685,6 +4703,8 @@ async function showResults(){
   /* 结果列表 */
   const list = document.getElementById('list');
   const hintHtml = '<p class="hint">按症状吻合程度排序。<b>“匹配度”只表示与你所选症状的吻合程度，不代表真实患病概率</b>，同一种表现可能对应多种情况，最终判断需要医生结合查体与检查。</p>';
+  const degraded = results.length > 0 && results[0].degraded === true;
+  const degradedHint = '<p class="hint"><b>' + DEGRADED_TITLE + '</b>：' + DEGRADED_HINT + '</p>';
 
   if (flags.length && results.length){
     /* 存在危险信号时，把“其他可能情况”收进折叠区，避免与急症提示冲突 */
@@ -4708,7 +4728,7 @@ async function showResults(){
         '</div>';
     }
   } else {
-    list.innerHTML = hintHtml + results.map((c, i) => renderCondition(c, i)).join('');
+    list.innerHTML = (degraded ? degradedHint : hintHtml) + results.map((c, i) => renderCondition(c, i)).join('');
   }
 
   document.getElementById('intake').classList.add('hidden');
@@ -5130,8 +5150,9 @@ function renderAnalysisFour(results, flags, triage){
   const top3 = list.slice(0, 3).map(r =>
     '<li>' + esc(r.name || '') + ' · 吻合度 ' + Math.round((r.score || 0) * 100) + '%</li>'
   ).join('');
+  const dirTitle = (list[0] && list[0].degraded === true) ? '② ' + DEGRADED_TITLE : '② 可能方向';
   const sectionB = '<section class="af-sec af-dir">' +
-    '<h4>② 可能方向</h4>' +
+    '<h4>' + dirTitle + '</h4>' +
     '<ul>' + (top3 || '<li>暂无匹配方向</li>') + '</ul>' +
     '</section>';
 
@@ -5185,7 +5206,7 @@ if (typeof document !== 'undefined'){
   document.addEventListener('DOMContentLoaded', init);
 }
 if (typeof module !== 'undefined' && module.exports){
-  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS };
+  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT };
 }
 /* =========================================================
    对话式自查（Agent v1）
@@ -5447,6 +5468,7 @@ function agentBuildPrompt(dict, extras){
     try { results = scoreConditions(effective, new Set(), c) || []; } catch (e) { results = []; }
     var flags = [];
     try { flags = flagsFor(new Set(effective), c) || []; } catch (e) { flags = []; }
+    var degraded = results.length > 0 && results[0].degraded === true;
 
     var html = '';
     if (ids.length) {
@@ -5460,7 +5482,7 @@ function agentBuildPrompt(dict, extras){
       });
     }
     if (results.length) {
-      html += '<div class="agent-result"><div class="arow"><b>可能方向（规则排序）</b></div>';
+      html += '<div class="agent-result"><div class="arow"><b>' + (degraded ? DEGRADED_TITLE : '可能方向（规则排序）') + '</b></div>';
       results.slice(0, 3).forEach(function (r) {
         var g = gradeOf(r.score);
         html += '<div class="arow">· ' + esc(r.name) + '　' + esc(g[0]) + '　' + Math.round(r.score * 100) + '%</div>';
@@ -5468,6 +5490,9 @@ function agentBuildPrompt(dict, extras){
       html += '</div>';
     } else if (!ids.length) {
       html += '<div class="arow">还没听出具体症状。</div>';
+    }
+    if (degraded) {
+      html += '<div class="agent-tip">' + esc(DEGRADED_HINT) + '</div>';
     }
     html += '<div class="agent-go"><button type="button" class="btn ghost agent-open">打开完整分析</button></div>';
 
