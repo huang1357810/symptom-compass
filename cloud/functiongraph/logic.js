@@ -5539,9 +5539,9 @@ function agentBuildPrompt(dict, extras){
   }
 
   function localFallback(text, why){
-    var ids = [];
-    try { ids = parseSymptoms(text) || []; } catch (e) { ids = []; }
-    ids = agentPickIds(ids, SYMPTOMS);
+    var r = null;
+    try { r = parseSymptoms(text); } catch (e) { r = null; }
+    var ids = agentPickIds((r && r.ids) || [], SYMPTOMS);
     if (!ids.length) {
       addMsg('bot', '这句我没听出具体症状。可以换个说法，比如「咳嗽三天，有痰」，或者在下面直接勾选。' + (why ? '\n（' + why + '）' : ''));
       return;
