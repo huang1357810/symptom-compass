@@ -19,15 +19,16 @@ if (!m) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(
-  m[1] + '\n;globalThis.__out={MED_DICT,CHRONIC_MEDS,CONDITIONS};',
+  m[1] + '\n;globalThis.__out={MED_DICT,CHRONIC_MEDS,MED_CATS,CONDITIONS};',
   sandbox,
   { timeout: 8000 }
 );
-const { MED_DICT, CHRONIC_MEDS, CONDITIONS } = sandbox.__out;
+const { MED_DICT, CHRONIC_MEDS, MED_CATS, CONDITIONS } = sandbox.__out;
 
 const errors = [];
 const catLabel = {};
 CHRONIC_MEDS.forEach(c => { catLabel[c.id] = c.label; });
+Object.keys(MED_CATS || {}).forEach(k => { if (!catLabel[k]) catLabel[k] = MED_CATS[k]; });
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const reviewedRe = /^待核对$|^已核对（.+）$/;

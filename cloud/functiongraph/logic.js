@@ -2020,8 +2020,40 @@ const MED_DICT = [
   {n:'别嘌醇', cat:'gout', drugSource:'《中国药典》/ 说明书', drugReviewed:'待核对', drugUpdated:'2026-11-22'},
   {n:'非布司他', cat:'gout', drugSource:'《中国药典》/ 说明书', drugReviewed:'待核对', drugUpdated:'2026-11-22'},
   {n:'秋水仙碱', cat:'gout', drugSource:'《中国药典》/ 说明书', drugReviewed:'待核对', drugUpdated:'2026-11-22'},
-  {n:'苯溴马隆', cat:'gout', drugSource:'《中国药典》/ 说明书', drugReviewed:'待核对', drugUpdated:'2026-11-22'}
+  {n:'苯溴马隆', cat:'gout', drugSource:'《中国药典》/ 说明书', drugReviewed:'待核对', drugUpdated:'2026-11-22'},
+  /* —— 追加：OTC 常用药（用药自查用，2026-12-01；阿司匹林、奥美拉唑复用上面已有条目）—— */
+  {n:'布洛芬', cat:'nsaid', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'双氯芬酸', cat:'nsaid', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'萘普生', cat:'nsaid', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'对乙酰氨基酚', cat:'apap', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'复方氨酚烷胺', cat:'apap', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'氨酚黄那敏', cat:'apap', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'感冒灵', cat:'apap', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'氯雷他定', cat:'antihistamine', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'西替利嗪', cat:'antihistamine', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'氯苯那敏', cat:'antihistamine', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'蒙脱石散', cat:'adsorbent', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'铝碳酸镁', cat:'adsorbent', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'口服补液盐', cat:'ors', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'益生菌制剂', cat:'probiotic', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'头孢类抗生素', cat:'antibiotic', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'阿莫西林', cat:'antibiotic', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'左氧氟沙星', cat:'antibiotic', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'甲硝唑', cat:'antibiotic', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'},
+  {n:'四环素', cat:'tetracycline', drugSource:'药品说明书', drugReviewed:'待核对', drugUpdated:'2026-12-01'}
 ];
+
+/* OTC 类别中文名（供用药自查查询；CHRONIC_MEDS 仍是长期用药下拉，不混用） */
+const MED_CATS = {
+  nsaid: '解热镇痛抗炎药（NSAID）',
+  apap: '对乙酰氨基酚类',
+  antihistamine: '抗组胺药',
+  adsorbent: '吸附/抗酸药',
+  antibiotic: '抗菌药',
+  tetracycline: '四环素类',
+  ors: '口服补液盐',
+  probiotic: '益生菌'
+};
 
 /* 模糊匹配：支持"华法林钠片""拜阿司匹林"这类写法 */
 function matchMedName(q){

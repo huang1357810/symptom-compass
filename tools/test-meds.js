@@ -11,11 +11,11 @@ const m = html.match(/<script>([\s\S]*?)<\/script>/);
 const sandbox = {};
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(m[1] + '\n;globalThis.__out={MED_DICT,CHRONIC_MEDS,INTERACTION_RULES,matchMedName,safetyCheck};', sandbox, { timeout: 8000 });
-const { MED_DICT, CHRONIC_MEDS, INTERACTION_RULES, matchMedName, safetyCheck } = sandbox.__out;
+vm.runInContext(m[1] + '\n;globalThis.__out={MED_DICT,CHRONIC_MEDS,MED_CATS,INTERACTION_RULES,matchMedName,safetyCheck};', sandbox, { timeout: 8000 });
+const { MED_DICT, CHRONIC_MEDS, MED_CATS, INTERACTION_RULES, matchMedName, safetyCheck } = sandbox.__out;
 
 const errors = [];
-const cats = new Set(CHRONIC_MEDS.map(c => c.id));
+const cats = new Set(CHRONIC_MEDS.map(c => c.id).concat(Object.keys(MED_CATS)));
 const names = new Set();
 
 MED_DICT.forEach(m => {
