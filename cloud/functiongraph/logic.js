@@ -2303,6 +2303,167 @@ function renderSafety(age, chronic, results){
 }
 
 /* =========================================================
+   用药自查（OTC + 食物/饮品；只提示已知风险，不给肯定结论）
+   ========================================================= */
+const MED_QUERY_EMPTY = '本次未发现已知相互作用。但本库只收录常见组合，未提示不等于安全，请以药品说明书为准，拿不准时咨询药师。';
+const MED_QUERY_DISCLAIMER = '本工具仅提示已知风险，不能替代医生或药师的判断。';
+
+/* 纯函数：把用户输入药名 + 食物勾选，跑现有 INTERACTION_RULES / FOOD_INTERACTIONS */
+function medQueryCheck(rawNames, foods){
+  const foodsSet = foods instanceof Set ? foods : new Set(foods || []);
+  const unknown = [];
+  const picked = [];
+  const seen = new Set();
+  (rawNames || []).forEach(raw => {
+    const s = String(raw || '').trim();
+    if (!s) return;
+    const hit = matchMedName(s);
+    if (!hit){ if (unknown.indexOf(s) === -1) unknown.push(s); return; }
+    if (!seen.has(hit.name)){ seen.add(hit.name); picked.push({ name: hit.name, cat: hit.cat }); }
+  });
+  const recognized = picked.map(p => p.name);
+  const cats = new Set(picked.map(p => p.cat));
+
+  const items = [];
+  const push = (level, text) => { if (!items.some(i => i.text === text)) items.push({ level, text }); };
+
+  INTERACTION_RULES.forEach(rule => {
+    if (rule.pair){
+      const a = rule.pair[0], b = rule.pair[1];
+      if (recognized.some(n => a.test(n)) && recognized.some(n => b.test(n))) push(rule.level, rule.text);
+      return;
+    }
+    if (rule.pairAny){
+      const re = rule.pairAny[0];
+      if (recognized.some(n => re.test(n)) && recognized.length > 1) push(rule.level, rule.text);
+      return;
+    }
+    if (rule.pairDistinct){
+      const re = rule.pairDistinct[0];
+      const hits = recognized.filter(n => re.test(n));
+      if (new Set(hits).size >= 2) push(rule.level, rule.text);
+      return;
+    }
+    /* re+chronic：把用户录入药名映射回其类别，再复用既有长期用药规则 */
+    if (rule.re && rule.chronic){
+      if (!cats.has(rule.chronic)) return;
+      if (recognized.some(n => rule.re.test(n))) push(rule.level, rule.text);
+    }
+  });
+
+  FOOD_INTERACTIONS.forEach(rule => {
+    if (!foodsSet.has(rule.food)) return;
+    if (recognized.some(n => rule.re.test(n))) push(rule.level, rule.text);
+  });
+
+  items.sort((a, b) => (a.level === b.level ? 0 : a.level === 'red' ? -1 : 1));
+  return { items, unknown, recognized };
+}
+
+/* 纯函数：生成结果区 HTML（红→黄；无警告时给「未提示不等于安全」提示） */
+function medQueryHtml(result){
+  const items = (result && result.items) || [];
+  const unknown = (result && result.unknown) || [];
+  const recognized = (result && result.recognized) || [];
+  const hasRed = items.some(i => i.level === 'red');
+  let html = '<h4>用药自查结果</h4>';
+  if (unknown.length){
+    html += '<p class="note">未收录「' + esc(unknown.join('、')) + '」，可换通用名，或咨询药师。</p>';
+  }
+  if (items.length){
+    html += '<ul>' + items.map(i => '<li class="' + (i.level === 'red' ? 'red' : '') + '">' + esc(i.text) + '</li>').join('') + '</ul>';
+  } else if (!unknown.length && recognized.length){
+    html += '<p class="note">' + esc(MED_QUERY_EMPTY) + '</p>';
+  }
+  html += '<p class="note">' + esc(MED_QUERY_DISCLAIMER) + '</p>';
+  const cls = 'safety-box' + (items.length ? (hasRed ? '' : ' ok') : (unknown.length ? '' : ' ok'));
+  return { className: cls, html: html };
+}
+
+/* 视图绑定：用药自查卡片（最多 3 种药 + 3 个食物复选框） */
+function initMedQuery(){
+  const card = document.getElementById('medQueryCard');
+  if (!card) return;
+  const input = document.getElementById('medQueryInput');
+  const addBtn = document.getElementById('medQueryAdd');
+  const tags = document.getElementById('medQueryTags');
+  const hint = document.getElementById('medQueryHint');
+  const listEl = document.getElementById('medQueryList');
+  const resultBox = document.getElementById('medQueryResult');
+  const alcohol = document.getElementById('mqAlcohol');
+  const grapefruit = document.getElementById('mqGrapefruit');
+  const dairy = document.getElementById('mqDairy');
+  const checkBtn = document.getElementById('medQueryCheck');
+  const picked = [];
+
+  if (listEl) listEl.innerHTML = MED_DICT.map(m => '<option value="' + esc(m.n) + '"></option>').join('');
+
+  const catLabelOf = cat => CAT_LABEL[cat] || MED_CATS[cat] || cat;
+
+  function renderTags(){
+    if (!tags) return;
+    tags.innerHTML = picked.map((p, i) =>
+      '<span class="med-tag"><b>' + esc(p.name) + '</b><span>' + esc(catLabelOf(p.cat)) + '</span>' +
+      '<button type="button" data-i="' + i + '" aria-label="移除">×</button></span>'
+    ).join('');
+    tags.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.getAttribute('data-i'));
+        const gone = picked.splice(i, 1)[0];
+        renderTags();
+        if (hint) hint.textContent = gone ? '已移除「' + gone.name + '」' : '';
+      });
+    });
+  }
+
+  function addName(){
+    const raw = (input && input.value || '').trim();
+    if (!raw) return;
+    if (picked.length >= 3){
+      if (hint){ hint.textContent = '最多添加 3 种药。'; hint.classList.remove('warn'); }
+      return;
+    }
+    const hit = matchMedName(raw);
+    if (!hit){
+      if (hint){ hint.textContent = '未收录「' + raw + '」，可换通用名，或咨询药师。'; hint.classList.add('warn'); }
+      return;
+    }
+    if (picked.some(p => p.name === hit.name)){
+      if (hint){ hint.textContent = '「' + hit.name + '」已添加。'; hint.classList.remove('warn'); }
+      if (input) input.value = '';
+      return;
+    }
+    picked.push({ name: hit.name, cat: hit.cat });
+    renderTags();
+    if (hint){ hint.textContent = '已添加：' + hit.name + ' → ' + catLabelOf(hit.cat); hint.classList.remove('warn'); }
+    if (input) input.value = '';
+  }
+
+  if (addBtn) addBtn.addEventListener('click', addName);
+  if (input){
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter'){ e.preventDefault(); addName(); }
+    });
+    input.addEventListener('change', () => { if (input.value.trim()) addName(); });
+  }
+
+  if (checkBtn) checkBtn.addEventListener('click', () => {
+    if (!picked.length){
+      if (hint){ hint.textContent = '请先添加至少 1 种药。'; hint.classList.add('warn'); }
+      if (resultBox){ resultBox.className = 'safety-box hidden'; resultBox.innerHTML = ''; }
+      return;
+    }
+    const foods = new Set();
+    if (alcohol && alcohol.checked) foods.add('酒精');
+    if (grapefruit && grapefruit.checked) foods.add('西柚');
+    if (dairy && dairy.checked) foods.add('乳制品/钙');
+    const result = medQueryCheck(picked.map(p => p.name), foods);
+    const view = medQueryHtml(result);
+    if (resultBox){ resultBox.className = view.className; resultBox.innerHTML = view.html; }
+  });
+}
+
+/* =========================================================
    视图层
    ========================================================= */
 const selected = new Set();
@@ -4267,6 +4428,8 @@ function bindEvents(){
     }
   }
 
+  initMedQuery();
+
   /* 档案、提醒横幅与通知 */
   const profileBtn = document.getElementById('profileBtn');
   if (profileBtn) profileBtn.addEventListener('click', openProfile);
@@ -5265,7 +5428,7 @@ if (typeof document !== 'undefined'){
   document.addEventListener('DOMContentLoaded', init);
 }
 if (typeof module !== 'undefined' && module.exports){
-  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT };
+  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml };
 }
 /* =========================================================
    对话式自查（Agent v1）
