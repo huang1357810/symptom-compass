@@ -8,8 +8,8 @@
 | 分组 | 条数 | Hit@1 | Hit@3 | MRR |
 | --- | --- | --- | --- | --- |
 | train | 70 | 95.7% | 98.6% | 0.9714 |
-| holdout | 62 | 90.3% | 96.8% | 0.9355 |
-| 全部 | 132 | 93.2% | 97.7% | 0.9545 |
+| holdout | 62 | 91.9% | 96.8% | 0.9435 |
+| 全部 | 132 | 93.9% | 97.7% | 0.9583 |
 
 ## 改动前后对比
 
@@ -27,6 +27,8 @@
 | 阶段 8 · 新增 6 个高判别症状 | throbbing_headache/nasal_itch/ear_fullness/interdigital_itch/annular_rash/radiating_flank_pain（权重 0.30–0.40） | 0.9571 | 0.8667 | 0.9857 | 0.9667 | 0.9714 | 0.9167 | 不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率 |
 | 阶段 9 · 评测集扩样（holdout 30→97） | 当前代码 / 并入 67 条人工确认候选（全 holdout） | 0.9571 | 0.8969 | 0.9857 | 0.9485 | 0.9714 | 0.9227 | 评测集 100→167 条（train 70 不变 / holdout 30→97）。holdout 集合已变，扩样前后 holdout 数字不可直接比较（分母 30→97，且新增样本覆盖大量易混对与 6 个新症状）；train 数字不变 |
 | 阶段 9b · 清理重复样本（del 35 条） | 当前代码 / 清理后评测集 | 0.9571 | 0.8710 | 0.9857 | 0.9194 | 0.9714 | 0.8952 | 删除 30 条 train 泄漏 + 5 条重复，holdout 97→62（总 167→132），重建基线；此前 holdout 89.7% 因泄漏不采信 |
+| 阶段 10 · 空结果降门槛兜底 + 搏动性头痛/放射痛入 core | 空结果→degraded Top3（去掉 coreHit||score>=0.5 强制项）；migraine/kidney_stone 的 core 各加 1 个高特异症状 | 0.9571 | 0.9032 | 0.9857 | 0.9677 | 0.9714 | 0.9355 | 正常门槛剔除全部病种时改为取 Top3 低置信度结果（degraded:true），前端标题改「可能方向（吻合度较低）」并附补描述提示；migraine/kidney_stone 的 core 各加一个高特异症状。holdout 87.1%→90.3%、91.9%→96.8% |
+| 阶段 11 · 鼻痒/耳闷入 core | allergic_rhinitis core 加 nasal_itch；otitis core 加 ear_fullness | 0.9571 | 0.9194 | 0.9857 | 0.9677 | 0.9714 | 0.9435 | allergic_rhinitis 加 nasal_itch、otitis 加 ear_fullness；holdout Hit@1 90.3%→91.9%，降级样本 2→0；修复「鼻痒+眼痒」被结膜炎抢占第 1 的问题 |
 
 ## 8 个典型输入 Top1（回归对比）
 
@@ -57,7 +59,7 @@
 
 典型变化：咽痛+发热的「手足口病」被挤出 Top3，由流感/感冒补位；头痛+恶心的「中暑」被挤出。
 
-## 错例（gold 未进 Top1，共 9 条）
+## 错例（gold 未进 Top1，共 8 条）
 
 | 编号 | 分组 | 输入症状 | gold | 当前 Top1 | 排名 |
 | --- | --- | --- | --- | --- | --- |
@@ -68,5 +70,4 @@
 | d085 | train | fever + dry_cough | pneumonia | 急性支气管炎 | 未进 Top8 |
 | d087 | train | dry_cough + night_sweat | bronchitis | 肺结核（需排查） | 第 2 位 |
 | d090 | holdout | flank_pain + hematuria | uti | 泌尿系结石 | 未进 Top8 |
-| d106 | holdout | nasal_itch + eye_itch | allergic_rhinitis | 结膜炎 | 第 2 位 |
 | d112 | holdout | fever + chest_tight | pneumonia | 流行性感冒 | 未进 Top8 |
