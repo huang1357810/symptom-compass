@@ -1,9 +1,10 @@
 /*
- * 用药问答测试：node tools/test-med-ask.js
+ * 用药问答测试（单输入框整句版）：node tools/test-med-ask.js
  *
- * 覆盖 medAskRequest / medAskHtml 的 8 项行为：
- * 双输入校验、请求参数、429/异常降级、XSS 转义、缓存命中、我不确定原样渲染、输入截断 60。
- * 用 vm 在沙箱里跑页面脚本，注入 crypto(webcrypto) / TextEncoder / sessionStorage / fetch。
+ * 覆盖 medAskRequest / medAskHtml / initMedAsk 的 11 项行为：
+ * 空/单字不发请求、整句请求参数、120 截断、429/异常降级、XSS 转义、
+ * 我不确定灰色、同页与跨页缓存、示例按钮只填不发。
+ * 用 vm 跑页面脚本，注入 crypto(webcrypto)/TextEncoder/localStorage/fetch。
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,21 +23,63 @@ function makeStorage() {
 const okResp = content => ({ ok: true, status: 200, async json() { return { ok: true, content }; } });
 const errResp = status => ({ ok: false, status, async json() { return { ok: false }; } });
 
-function boot() {
+/* 纯函数沙箱：可直接调用 medAskRequest / medAskHtml */
+function bootApi(storage) {
   const calls = [];
-  const store = makeStorage();
   let impl = async () => okResp('可以同用。');
   const sb = {
-    console,
-    crypto: nodeCrypto.webcrypto,
-    TextEncoder,
-    sessionStorage: store,
+    console, crypto: nodeCrypto.webcrypto, TextEncoder, localStorage: storage,
     fetch: (...a) => { calls.push(a); return impl(...a); }
   };
   sb.globalThis = sb;
   vm.createContext(sb);
   vm.runInContext(script[1] + '\n;globalThis.__o={medAskRequest,medAskHtml,MED_ASK_SYSTEM};', sb, { timeout: 10000 });
-  return { api: sb.__o, calls, store, setImpl: f => { impl = f; } };
+  return { api: sb.__o, calls, setImpl: f => { impl = f; } };
+}
+
+/* DOM 沙箱：用于验证示例按钮只填不发 */
+function makeEl(id) {
+  const el = {
+    id, listeners: {}, className: '', innerHTML: '', textContent: '', value: '', disabled: false, hidden: false,
+    focused: false, style: {}, dataset: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    focus() { el.focused = true; },
+    addEventListener(t, fn) { (el.listeners[t] = el.listeners[t] || []).push(fn); },
+    querySelectorAll() { return []; }, querySelector() { return null; }, appendChild() {}, setAttribute() {}, getAttribute() { return null; }
+  };
+  return el;
+}
+function makeQuick(q) {
+  return { listeners: {}, textContent: '示例', getAttribute(k) { return k === 'data-q' ? q : null; },
+    addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); } };
+}
+function bootDom(storage, sampleQs) {
+  const calls = [];
+  let impl = async () => okResp('可以同用。');
+  const els = {};
+  const textarea = makeEl('medAskQ');
+  const button = makeEl('medAskBtn');
+  const box = makeEl('medAskResult');
+  const card = makeEl('medAskCard');
+  const quicks = sampleQs.map(makeQuick);
+  card.querySelectorAll = sel => (sel === '.medask-quick' ? quicks : []);
+  els.medAskCard = card; els.medAskQ = textarea; els.medAskBtn = button; els.medAskResult = box;
+  const doc = {
+    getElementById(id) { return els[id] || (els[id] = makeEl(id)); },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    addEventListener() {}, createElement() { return makeEl('x'); }, body: makeEl('body'), documentElement: makeEl('html')
+  };
+  const sb = {
+    console, document: doc, navigator: {}, location: { search: '', protocol: 'http:', href: '' },
+    localStorage: storage, history: { replaceState() {} },
+    setTimeout, clearTimeout, AbortController, crypto: nodeCrypto.webcrypto, TextEncoder,
+    fetch: (...a) => { calls.push(a); return impl(...a); }
+  };
+  sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(script[1], sb, { timeout: 10000 });
+  vm.runInContext('initMedAsk()', sb);
+  return { els, calls, quicks, setImpl: f => { impl = f; } };
 }
 
 const results = [];
@@ -44,80 +87,121 @@ function ok(name, cond, expected, actual) { results.push({ name, ok: !!cond, exp
 const clip = s => String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, 160);
 
 (async () => {
-  /* 1 两个输入都填才发请求；缺一个不发 */
+  /* 1 空输入 / 单字输入 → 不发请求 */
   {
-    const b = boot(); b.setImpl(async () => okResp('可以同用。'));
-    const r1 = await b.api.medAskRequest('布洛芬', '酒精');
-    const afterBoth = b.calls.length;
-    const b2 = boot();
-    const r2 = await b2.api.medAskRequest('布洛芬', '');
-    ok('1 两个都填 → 发请求', r1.kind === 'ok' && afterBoth === 1, 'kind=ok 且 fetch=1 次', 'kind=' + r1.kind + ' fetch=' + afterBoth);
-    ok('1 缺一个 → 不发请求', r2.kind === 'invalid' && b2.calls.length === 0, 'kind=invalid 且 fetch=0 次', 'kind=' + r2.kind + ' fetch=' + b2.calls.length);
+    const b = bootApi(makeStorage());
+    const r0 = await b.api.medAskRequest('');
+    const r1 = await b.api.medAskRequest('好');
+    const r2 = await b.api.medAskRequest('   ');
+    ok('1 空/单字/空白 → 不请求', r0.kind === 'invalid' && r1.kind === 'invalid' && r2.kind === 'invalid' && b.calls.length === 0,
+      '三者为 invalid 且 fetch=0', [r0.kind, r1.kind, r2.kind].join(',') + ' fetch=' + b.calls.length);
   }
 
-  /* 2 请求体参数：temperature 0.2 / max_tokens 250 / model qwen-plus / system 原文 / user「A 与 B」 */
+  /* 2 正常整句 → fetch 1 次，user 内容与输入一致 */
   {
-    const b = boot(); b.setImpl(async () => okResp('可以同用。'));
-    await b.api.medAskRequest('华法林', '西柚');
+    const b = bootApi(makeStorage());
+    const q = '我在吃华法林，牙疼能吃布洛芬吗';
+    const r = await b.api.medAskRequest(q);
     const body = JSON.parse(b.calls[0][1].body);
-    ok('2 temperature=0.2', body.temperature === 0.2, '0.2', body.temperature);
-    ok('2 max_tokens=250', body.max_tokens === 250, '250', body.max_tokens);
-    ok('2 model=qwen-plus', body.model === 'qwen-plus', 'qwen-plus', body.model);
-    ok('2 system 为原文且 user 为「A 与 B」',
-      body.messages[0].role === 'system' && body.messages[0].content === b.api.MED_ASK_SYSTEM &&
-      body.messages[1].role === 'user' && body.messages[1].content === '华法林 与 西柚',
-      'system=原文，user=华法林 与 西柚', 'user=' + body.messages[1].content);
+    ok('2 整句发送 user=原文', r.kind === 'ok' && b.calls.length === 1 && body.messages[1].content === q,
+      'fetch=1 且 user 等于输入', 'fetch=' + b.calls.length + ' user=' + body.messages[1].content);
   }
 
-  /* 3 429 → 问得太频繁 */
+  /* 3 请求体参数 */
   {
-    const b = boot(); b.setImpl(async () => errResp(429));
-    const r = await b.api.medAskRequest('测试药甲', '测试物乙');
-    const v = b.api.medAskHtml('测试药甲', '测试物乙', r);
-    ok('3 429 → ratelimit 且文案正确', r.kind === 'ratelimit' && v.html.indexOf('问得太频繁') !== -1, 'kind=ratelimit 且含「问得太频繁」', 'kind=' + r.kind + ' html=' + clip(v.html));
+    const b = bootApi(makeStorage());
+    await b.api.medAskRequest('他汀和西柚能一起吃吗');
+    const body = JSON.parse(b.calls[0][1].body);
+    ok('3 temperature=0.2', body.temperature === 0.2, '0.2', body.temperature);
+    ok('3 max_tokens=250', body.max_tokens === 250, '250', body.max_tokens);
+    ok('3 model=qwen-plus', body.model === 'qwen-plus', 'qwen-plus', body.model);
+    ok('3 system 为整句版原文', body.messages[0].role === 'system' && body.messages[0].content === b.api.MED_ASK_SYSTEM,
+      'system=MED_ASK_SYSTEM', 'role=' + body.messages[0].role);
   }
 
-  /* 4 fetch 抛异常 → AI 暂不可用，不崩溃 */
+  /* 4 150 字 → 截断 120 */
   {
-    const b = boot(); b.setImpl(async () => { throw new Error('net down'); });
+    const b = bootApi(makeStorage());
+    const long = '啊'.repeat(150);
+    await b.api.medAskRequest(long);
+    const user = JSON.parse(b.calls[0][1].body).messages[1].content;
+    ok('4 输入截断到 120 字', user.length === 120 && user === '啊'.repeat(120), '120 个「啊」', '长度=' + user.length);
+  }
+
+  /* 5 <script> 转义 */
+  {
+    const b = bootApi(makeStorage());
+    const v = b.api.medAskHtml('药A和药B', { kind: 'ok', answer: '<script>alert(1)</script>', q: '药A和药B' });
+    ok('5 <script> 被转义', v.html.indexOf('<script>') === -1 && v.html.indexOf('&lt;script&gt;') !== -1,
+      '无原始 <script>，含转义', 'html=' + clip(v.html));
+  }
+
+  /* 6 429 → 文案，且保留问句 */
+  {
+    const b = bootApi(makeStorage());
+    b.setImpl(async () => errResp(429));
+    const q = '测试问句甲乙';
+    const r = await b.api.medAskRequest(q);
+    const v = b.api.medAskHtml(q, r);
+    ok('6 429 → 问得太频繁且保留问句', r.kind === 'ratelimit' && v.html.indexOf('问得太频繁') !== -1 && v.html.indexOf('问：' + q) !== -1,
+      'kind=ratelimit 且含「问得太频繁」「问：测试问句甲乙」', 'kind=' + r.kind + ' html=' + clip(v.html));
+  }
+
+  /* 7 fetch 抛异常 → 文案，不崩溃 */
+  {
+    const b = bootApi(makeStorage());
+    b.setImpl(async () => { throw new Error('net down'); });
     let crashed = false; let r;
-    try { r = await b.api.medAskRequest('抛错药甲', '抛错物乙'); } catch (e) { crashed = true; }
-    const v = r ? b.api.medAskHtml('抛错药甲', '抛错物乙', r) : { html: '' };
-    ok('4 fetch 异常 → error 且不崩溃', !crashed && r.kind === 'error' && v.html.indexOf('AI 暂不可用') !== -1, 'kind=error 且含「AI 暂不可用」', crashed ? '抛异常' : ('kind=' + r.kind));
+    try { r = await b.api.medAskRequest('抛错问句丙丁'); } catch (e) { crashed = true; }
+    const v = r ? b.api.medAskHtml('抛错问句丙丁', r) : { html: '' };
+    ok('7 fetch 异常 → AI 暂不可用且不崩溃', !crashed && r.kind === 'error' && v.html.indexOf('AI 暂不可用') !== -1,
+      'kind=error 且含「AI 暂不可用」', crashed ? '抛异常' : ('kind=' + r.kind));
   }
 
-  /* 5 模型返回 <script> → 转义后不生效 */
+  /* 8 我不确定 → unsure */
   {
-    const b = boot();
-    const v = b.api.medAskHtml('药A', '药B', { kind: 'ok', answer: '<script>alert(1)</script>', a: '药A', b: '药B' });
-    ok('5 <script> 被转义', v.html.indexOf('<script>') === -1 && v.html.indexOf('&lt;script&gt;') !== -1, '无原始 <script>，含转义', 'html=' + clip(v.html));
+    const b = bootApi(makeStorage());
+    const v = b.api.medAskHtml('药A和药B', { kind: 'ok', answer: '我不确定。资料有限，无法给出确定结论。', q: '药A和药B' });
+    ok('8 我不确定 → 带 unsure', v.html.indexOf('我不确定') !== -1 && /unsure/.test(v.html),
+      '含「我不确定」且带 unsure', 'html=' + clip(v.html));
   }
 
-  /* 6 相同问题第二次命中缓存，fetch 不增加 */
+  /* 9 相同问句第二次命中缓存，fetch 不增加；并显示缓存小字 */
   {
-    const b = boot(); b.setImpl(async () => okResp('缓存内容'));
-    const r1 = await b.api.medAskRequest('缓存药甲', '缓存物乙');
+    const b = bootApi(makeStorage());
+    b.setImpl(async () => okResp('缓存答案'));
+    const q = '缓存问句甲乙';
+    await b.api.medAskRequest(q);
     const afterFirst = b.calls.length;
-    const r2 = await b.api.medAskRequest('缓存药甲', '缓存物乙');
-    ok('6 第二次命中缓存', afterFirst === 1 && b.calls.length === 1 && r2.cached === true && r2.answer === '缓存内容', 'fetch 恒为 1 次且 answer=缓存内容', 'fetch=' + b.calls.length + ' cached=' + (r2 && r2.cached));
+    const r2 = await b.api.medAskRequest(q);
+    const v = b.api.medAskHtml(q, r2);
+    ok('9 同页第二次命中缓存', afterFirst === 1 && b.calls.length === 1 && r2.cached === true && r2.answer === '缓存答案',
+      'fetch 恒为 1 次且 cached=true', 'fetch=' + b.calls.length + ' cached=' + (r2 && r2.cached));
+
+    ok('9 命中缓存显示小字', v.html.indexOf('（结果来自本地缓存）') !== -1, '含「（结果来自本地缓存）」', clip(v.html));
   }
 
-  /* 7 「我不确定」原样渲染（灰色）不被替换 */
+  /* 10 新建沙箱（模拟重开页面）后仍命中缓存 */
   {
-    const b = boot();
-    const v = b.api.medAskHtml('药A', '药B', { kind: 'ok', answer: '我不确定。资料有限，无法给出确定结论。', a: '药A', b: '药B' });
-    ok('7 我不确定 原样渲染', v.html.indexOf('我不确定') !== -1 && /unsure/.test(v.html), '含「我不确定」且带 unsure 样式', 'html=' + clip(v.html));
+    const storage = makeStorage();
+    const b1 = bootApi(storage);
+    b1.setImpl(async () => okResp('持久答案'));
+    const q = '跨页问句丙丁';
+    await b1.api.medAskRequest(q);
+    const b2 = bootApi(storage);
+    b2.setImpl(async () => { throw new Error('不应再次请求'); });
+    const r = await b2.api.medAskRequest(q);
+    ok('10 重开页面仍命中缓存', b2.calls.length === 0 && r.kind === 'ok' && r.cached === true && r.answer === '持久答案',
+      '新沙箱 fetch=0 且 cached=true', 'fetch=' + b2.calls.length + ' cached=' + (r && r.cached));
   }
 
-  /* 8 输入 200 字 → 截断到 60 字 */
+  /* 11 点示例按钮 → textarea 被填充且不发送 */
   {
-    const b = boot(); b.setImpl(async () => okResp('可以同用。'));
-    const long = 'a'.repeat(200);
-    await b.api.medAskRequest(long, 'B');
-    const body = JSON.parse(b.calls[0][1].body);
-    const user = body.messages[1].content;
-    const expected = 'a'.repeat(60) + ' 与 B';
-    ok('8 输入截断到 60 字', user === expected, expected.slice(0, 20) + '…（60 个 a）+ 与 B', 'user 长度=' + user.length + ' 前缀=' + user.slice(0, 12));
+    const b = bootDom(makeStorage(), ['华法林和布洛芬能一起吃吗', '吃完头孢能喝酒吗', '他汀和西柚能一起吃吗', '左氧氟沙星和牛奶能一起吃吗']);
+    const quick = b.quicks[0];
+    quick.listeners.click.forEach(fn => fn());
+    ok('11 示例按钮只填不发', b.els.medAskQ.value === '华法林和布洛芬能一起吃吗' && b.calls.length === 0 && b.els.medAskQ.focused === true,
+      'textarea 填示例、fetch=0、获得焦点', 'value=' + b.els.medAskQ.value + ' fetch=' + b.calls.length);
   }
 
   const failed = results.filter(r => !r.ok);
@@ -130,5 +214,5 @@ const clip = s => String(s == null ? '' : s).replace(/\s+/g, ' ').slice(0, 160);
     });
     process.exit(1);
   }
-  console.log('用药问答 ' + results.length + ' 项断言通过（8 类场景）');
+  console.log('用药问答 ' + results.length + ' 项断言通过（11 类场景）');
 })();
