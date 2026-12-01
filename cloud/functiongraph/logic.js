@@ -163,7 +163,7 @@ const CONDITIONS = [
     id:'allergic_rhinitis', refs:[{title:'中国变应性鼻炎诊断和治疗指南（2022年，修订版）', org:'中华医学会耳鼻咽喉头颈外科学分会', year:2022, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'过敏性鼻炎', dept:'耳鼻喉科 / 变态反应科', tag:'反复发作',
     summary:'接触花粉、尘螨后出现阵发性喷嚏、清水样鼻涕，常伴眼痒，脱离环境可缓解。',
     symptoms:{sneeze:1, runny_nose:1, congestion:0.9, eye_itch:0.7, itch:0.3, dry_cough:0.2, smell_loss:0.3, nasal_itch:0.35},
-    core:['sneeze','runny_nose'],
+    core:['sneeze','runny_nose','nasal_itch'],
     typicalDays:[0,90],
     keyNegatives:['fever'],
     care:['减少接触过敏原，花粉季外出戴口罩','回家后洗脸、洗鼻、换外衣','生理盐水冲洗鼻腔','保持室内清洁，勤晒被褥'],
@@ -413,7 +413,7 @@ const CONDITIONS = [
     id:'otitis', refs:[{title:'儿童急性中耳炎诊疗——临床实践指南（2015年制定）', org:'中华医学会耳鼻咽喉头颈外科学分会', year:2015, url:'https://www.cma.org.cn/'}], source:'《内科学》《外科学》《皮肤性病学》等公开教材与诊疗指南综合整理', reviewer:'明辨康途内容组（待执业医师复核）', updated:'2026-11-22', name:'急性中耳炎', dept:'耳鼻喉科', tag:'儿童多见',
     summary:'耳痛、听力下降，常继发于感冒，儿童更常见。',
     symptoms:{ear_pain:1, fever:0.6, hearing_loss:0.5, tinnitus:0.4, headache:0.3, ear_fullness:0.3},
-    core:['ear_pain'],
+    core:['ear_pain','ear_fullness'],
     typicalDays:[3,14],
     care:['以止痛为主，多数可自行缓解','避免耳朵进水','不要自行掏耳或滴入药物','感冒时正确擤鼻，避免用力过猛'],
     meds:[

@@ -9,8 +9,8 @@
  *   2) 降级结果带 degraded:true，前端标题/提示切到「可能方向（吻合度较低）」；
  *   3) 正常非空输入不触发降级（纯增量、不改既有结果）。
  *
- * 断言只按「非空 + 目标在前三」判定，不依赖 core 是否已补；降级文案用
- * nasal_itch+eye_itch / ear_fullness+hearing_loss（本轮不补 core，始终降级）。
+ * 断言只按「非空 + 目标在前三」判定，不依赖具体病种 core 是否已补齐；
+ * 降级文案用一个必然走兜底的组合 chills+eye_itch（无 core 命中、分数不足 0.5）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -62,7 +62,7 @@ CASES.forEach((c, idx) => {
 });
 
 /* ---- 5：降级结果标记 + 前端文案 ---- */
-const degradedRes = scoreConditions(new Set(['nasal_itch', 'eye_itch']));
+const degradedRes = scoreConditions(new Set(['chills', 'eye_itch']));
 ok('降级结果带 degraded:true',
   degradedRes.length > 0 && degradedRes[0].degraded === true,
   'results[0].degraded === true',
