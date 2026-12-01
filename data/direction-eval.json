@@ -1867,56 +1867,6 @@
     "split": "holdout"
   },
   {
-    "id": "d101",
-    "input": {
-      "symptoms": [
-        "runny_nose",
-        "congestion",
-        "sneeze"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "cold",
-    "note": "清水涕与连续喷嚏为主、咽痛轻微，是普通感冒",
-    "split": "holdout"
-  },
-  {
-    "id": "d102",
-    "input": {
-      "symptoms": [
-        "sore_throat",
-        "congestion"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 28
-    },
-    "gold": "cold",
-    "note": "鼻塞伴咽痛但无高热与全身酸痛，是普通感冒",
-    "split": "holdout"
-  },
-  {
-    "id": "d103",
-    "input": {
-      "symptoms": [
-        "fever",
-        "myalgia",
-        "chills"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 32
-    },
-    "gold": "flu",
-    "note": "突发发热伴明显肌肉酸痛与畏寒，是流感",
-    "split": "holdout"
-  },
-  {
     "id": "d104",
     "input": {
       "symptoms": [
@@ -1966,23 +1916,6 @@
     "split": "holdout"
   },
   {
-    "id": "d107",
-    "input": {
-      "symptoms": [
-        "sore_throat",
-        "dysphagia",
-        "fever"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "pharyngitis",
-    "note": "咽痛伴吞咽痛与低热、无鼻部症状，是急性咽炎",
-    "split": "holdout"
-  },
-  {
     "id": "d108",
     "input": {
       "symptoms": [
@@ -1996,23 +1929,6 @@
     },
     "gold": "pharyngitis",
     "note": "咽痛为主伴发热、无流涕，是急性咽炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d109",
-    "input": {
-      "symptoms": [
-        "dry_cough",
-        "sputum",
-        "chest_tight"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 35
-    },
-    "gold": "bronchitis",
-    "note": "咳嗽有痰伴胸闷、无高热与气短，是急性支气管炎",
     "split": "holdout"
   },
   {
@@ -2065,55 +1981,6 @@
     "split": "holdout"
   },
   {
-    "id": "d113",
-    "input": {
-      "symptoms": [
-        "night_sweat",
-        "weight_loss",
-        "hemoptysis"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 65
-    },
-    "gold": "tb",
-    "note": "盗汗消瘦伴咯血、病程长，需排查肺结核",
-    "split": "holdout"
-  },
-  {
-    "id": "d114",
-    "input": {
-      "symptoms": [
-        "dry_cough",
-        "night_sweat"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 60
-    },
-    "gold": "tb",
-    "note": "长期干咳伴盗汗，需排查肺结核",
-    "split": "holdout"
-  },
-  {
-    "id": "d115",
-    "input": {
-      "symptoms": [
-        "heartburn",
-        "bloating"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 35
-    },
-    "gold": "gerd",
-    "note": "烧心与餐后腹胀、无吞咽痛，是胃食管反流",
-    "split": "holdout"
-  },
-  {
     "id": "d116",
     "input": {
       "symptoms": [
@@ -2127,23 +1994,6 @@
     },
     "gold": "gerd",
     "note": "烧心伴吞咽不适与胸骨后灼痛，是胃食管反流",
-    "split": "holdout"
-  },
-  {
-    "id": "d117",
-    "input": {
-      "symptoms": [
-        "diarrhea",
-        "vomiting",
-        "abdominal_pain"
-      ],
-      "answers": {
-        "duration": 1
-      },
-      "age": 30
-    },
-    "gold": "gastroenteritis",
-    "note": "腹泻呕吐伴腹痛、急性起病，是急性胃肠炎",
     "split": "holdout"
   },
   {
@@ -2163,23 +2013,6 @@
     "split": "holdout"
   },
   {
-    "id": "d119",
-    "input": {
-      "symptoms": [
-        "bloating",
-        "belching",
-        "poor_appetite"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 32
-    },
-    "gold": "dyspepsia",
-    "note": "餐后腹胀嗳气、无腹泻，是功能性消化不良",
-    "split": "holdout"
-  },
-  {
     "id": "d120",
     "input": {
       "symptoms": [
@@ -2193,38 +2026,6 @@
     },
     "gold": "dyspepsia",
     "note": "腹胀伴恶心且与进食相关，是功能性消化不良",
-    "split": "holdout"
-  },
-  {
-    "id": "d121",
-    "input": {
-      "symptoms": [
-        "constipation",
-        "bloating"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 70
-    },
-    "gold": "constipation",
-    "note": "排便次数减少伴腹胀、无便血，是便秘",
-    "split": "holdout"
-  },
-  {
-    "id": "d122",
-    "input": {
-      "symptoms": [
-        "constipation",
-        "abdominal_pain"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 65
-    },
-    "gold": "constipation",
-    "note": "便秘伴腹痛且排便后缓解，是便秘",
     "split": "holdout"
   },
   {
@@ -2277,23 +2078,6 @@
     "split": "holdout"
   },
   {
-    "id": "d128",
-    "input": {
-      "symptoms": [
-        "urinary_freq",
-        "dysuria",
-        "fever"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "uti",
-    "note": "尿频尿痛伴低热，是尿路感染",
-    "split": "holdout"
-  },
-  {
     "id": "d129",
     "input": {
       "symptoms": [
@@ -2327,23 +2111,6 @@
     "split": "holdout"
   },
   {
-    "id": "d131",
-    "input": {
-      "symptoms": [
-        "dysmenorrhea",
-        "back_pain",
-        "nausea"
-      ],
-      "answers": {
-        "duration": 1
-      },
-      "age": 25
-    },
-    "gold": "dysmenorrhea",
-    "note": "经期下腹痛伴腰酸恶心且呈周期性，是痛经",
-    "split": "holdout"
-  },
-  {
     "id": "d132",
     "input": {
       "symptoms": [
@@ -2357,55 +2124,6 @@
     },
     "gold": "dysmenorrhea",
     "note": "经期腹痛伴头痛、无发热，是痛经",
-    "split": "holdout"
-  },
-  {
-    "id": "d133",
-    "input": {
-      "symptoms": [
-        "vaginal_discharge",
-        "itch"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 28
-    },
-    "gold": "vaginitis",
-    "note": "白带异常伴外阴瘙痒、无尿痛，是阴道炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d134",
-    "input": {
-      "symptoms": [
-        "vaginal_discharge",
-        "dysuria"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "vaginitis",
-    "note": "白带异常伴排尿不适，是阴道炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d135",
-    "input": {
-      "symptoms": [
-        "fatigue",
-        "pallor",
-        "dizziness"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 70
-    },
-    "gold": "anemia",
-    "note": "长期乏力面色苍白伴头晕，是缺铁性贫血",
     "split": "holdout"
   },
   {
@@ -2438,71 +2156,6 @@
     },
     "gold": "eczema",
     "note": "瘙痒伴干燥脱屑且对称分布，是湿疹",
-    "split": "holdout"
-  },
-  {
-    "id": "d139",
-    "input": {
-      "symptoms": [
-        "hives",
-        "itch"
-      ],
-      "answers": {
-        "duration": 1
-      },
-      "age": 30
-    },
-    "gold": "urticaria",
-    "note": "风团时起时消伴剧痒，是荨麻疹",
-    "split": "holdout"
-  },
-  {
-    "id": "d140",
-    "input": {
-      "symptoms": [
-        "hives",
-        "rash",
-        "itch"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 28
-    },
-    "gold": "urticaria",
-    "note": "风团伴皮疹瘙痒且接触后发作，是荨麻疹",
-    "split": "holdout"
-  },
-  {
-    "id": "d141",
-    "input": {
-      "symptoms": [
-        "eye_red",
-        "eye_discharge"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "conjunctivitis",
-    "note": "眼红伴分泌物且单眼起病，是结膜炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d142",
-    "input": {
-      "symptoms": [
-        "eye_red",
-        "eye_itch"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 28
-    },
-    "gold": "conjunctivitis",
-    "note": "眼红眼痒伴少量分泌物，是结膜炎",
     "split": "holdout"
   },
   {
@@ -2539,22 +2192,6 @@
     "split": "holdout"
   },
   {
-    "id": "d145",
-    "input": {
-      "symptoms": [
-        "toothache",
-        "facial_pain"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "dental",
-    "note": "牙痛伴面部压痛且有龋齿史，是牙源性疼痛",
-    "split": "holdout"
-  },
-  {
     "id": "d146",
     "input": {
       "symptoms": [
@@ -2568,55 +2205,6 @@
     },
     "gold": "dental",
     "note": "牙痛伴低热与张口受限，是智齿冠周炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d147",
-    "input": {
-      "symptoms": [
-        "back_pain",
-        "myalgia"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 35
-    },
-    "gold": "low_back",
-    "note": "腰背痛伴肌肉酸痛且劳累后加重，是腰肌劳损",
-    "split": "holdout"
-  },
-  {
-    "id": "d148",
-    "input": {
-      "symptoms": [
-        "back_pain",
-        "numbness"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 40
-    },
-    "gold": "low_back",
-    "note": "腰背痛伴下肢麻木、久坐加重，是腰椎问题",
-    "split": "holdout"
-  },
-  {
-    "id": "d149",
-    "input": {
-      "symptoms": [
-        "neck_pain",
-        "numbness",
-        "dizziness"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 65
-    },
-    "gold": "cervical",
-    "note": "颈肩痛伴手麻头晕且转颈加重，是颈椎病",
     "split": "holdout"
   },
   {
@@ -2636,56 +2224,6 @@
     "split": "holdout"
   },
   {
-    "id": "d151",
-    "input": {
-      "symptoms": [
-        "joint_pain",
-        "joint_swelling",
-        "fever"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 65
-    },
-    "gold": "gout",
-    "note": "单关节红肿热痛伴低热且夜间突发，是痛风",
-    "split": "holdout"
-  },
-  {
-    "id": "d152",
-    "input": {
-      "symptoms": [
-        "joint_pain",
-        "joint_swelling"
-      ],
-      "answers": {
-        "duration": 1
-      },
-      "age": 40
-    },
-    "gold": "gout",
-    "note": "第一跖趾关节红肿痛且有高尿酸史，是痛风",
-    "split": "holdout"
-  },
-  {
-    "id": "d153",
-    "input": {
-      "symptoms": [
-        "insomnia",
-        "anxious",
-        "low_mood"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 30
-    },
-    "gold": "sleep_anxiety",
-    "note": "入睡困难伴焦虑与情绪低落，是失眠焦虑状态",
-    "split": "holdout"
-  },
-  {
     "id": "d154",
     "input": {
       "symptoms": [
@@ -2699,23 +2237,6 @@
     },
     "gold": "sleep_anxiety",
     "note": "失眠伴心悸且焦虑时加重，是失眠焦虑状态",
-    "split": "holdout"
-  },
-  {
-    "id": "d155",
-    "input": {
-      "symptoms": [
-        "rectal_bleeding",
-        "anal_pain",
-        "constipation"
-      ],
-      "answers": {
-        "duration": 3
-      },
-      "age": 65
-    },
-    "gold": "hemorrhoids",
-    "note": "便血伴肛门疼痛与便秘，是痔疮",
     "split": "holdout"
   },
   {
@@ -2735,23 +2256,6 @@
     "split": "holdout"
   },
   {
-    "id": "d157",
-    "input": {
-      "symptoms": [
-        "purulent_discharge",
-        "facial_pain",
-        "congestion"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 32
-    },
-    "gold": "sinusitis",
-    "note": "脓涕伴面部压痛与鼻塞，是急性鼻窦炎",
-    "split": "holdout"
-  },
-  {
     "id": "d158",
     "input": {
       "symptoms": [
@@ -2765,23 +2269,6 @@
     },
     "gold": "sinusitis",
     "note": "脓涕伴头痛与嗅觉减退，是急性鼻窦炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d159",
-    "input": {
-      "symptoms": [
-        "oral_ulcer",
-        "sore_throat",
-        "dysphagia"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "aphthous",
-    "note": "口腔溃疡伴咽痛吞咽痛、无发热，是口腔溃疡",
     "split": "holdout"
   },
   {
@@ -2834,23 +2321,6 @@
     "split": "holdout"
   },
   {
-    "id": "d163",
-    "input": {
-      "symptoms": [
-        "epigastric_pain",
-        "heartburn",
-        "nausea"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 35
-    },
-    "gold": "gastritis",
-    "note": "上腹痛伴烧心恶心且餐后加重，是急性胃炎",
-    "split": "holdout"
-  },
-  {
     "id": "d164",
     "input": {
       "symptoms": [
@@ -2864,23 +2334,6 @@
     },
     "gold": "gastritis",
     "note": "上腹痛伴腹胀、无腹泻，是急性胃炎",
-    "split": "holdout"
-  },
-  {
-    "id": "d165",
-    "input": {
-      "symptoms": [
-        "hand_foot_rash",
-        "oral_ulcer",
-        "fever"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 4
-    },
-    "gold": "hfmd",
-    "note": "儿童手足皮疹伴口腔溃疡与发热，是手足口病",
     "split": "holdout"
   },
   {
@@ -2900,23 +2353,6 @@
     "split": "holdout"
   },
   {
-    "id": "d167",
-    "input": {
-      "symptoms": [
-        "heat_exposure",
-        "dizziness",
-        "nausea"
-      ],
-      "answers": {
-        "duration": 0
-      },
-      "age": 30
-    },
-    "gold": "heat_illness",
-    "note": "高温暴露后头晕恶心且体温不高，是中暑",
-    "split": "holdout"
-  },
-  {
     "id": "d168",
     "input": {
       "symptoms": [
@@ -2930,22 +2366,6 @@
     },
     "gold": "heat_illness",
     "note": "高温环境心悸乏力且大量出汗，是中暑",
-    "split": "holdout"
-  },
-  {
-    "id": "d169",
-    "input": {
-      "symptoms": [
-        "rib_pain",
-        "chest_wall_pain"
-      ],
-      "answers": {
-        "duration": 2
-      },
-      "age": 30
-    },
-    "gold": "costochondritis",
-    "note": "肋部按压痛且深呼吸加重，是肋软骨炎",
     "split": "holdout"
   },
   {

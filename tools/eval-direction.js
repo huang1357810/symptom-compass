@@ -22,16 +22,18 @@ const CHECK = args.includes('--check');
 const tagArg = args.find(a => a.startsWith('--tag='));
 const TAG = tagArg ? tagArg.slice('--tag='.length) : '';
 
-/* 方向评测基线（阶段 9 扩样后重新固定，用于 --check 与对比表）
-   注意：holdout 集合已由 30 条扩到 97 条，扩样前后的 holdout 数字不可直接比较 */
+/* 方向评测基线（阶段 9b 清理重复后重新固定，用于 --check 与对比表）
+   注意：holdout 集合经历扩样(30→97)与清理(97→62)，不同阶段 holdout 分母不同，
+   扩样前 / 扩样后 / 清理后 三组数字均不可直接比较 */
 const BASELINE = {
   trainHit1: 0.9571, trainHit3: 0.9857, trainMrr: 0.9714,
-  holdoutHit1: 0.8969, holdoutHit3: 0.9485, holdoutMrr: 0.9227
+  holdoutHit1: 0.8710, holdoutHit3: 0.9194, holdoutMrr: 0.8952
 };
 
 /* 历史阶段（人工维护：每阶段实测后追加，回退的保留并注明原因）
    阶段 0–8 基于 2026-11-23 的 100 条评测集（gold 已按 docs/eval-gold-audit.md 修正 10 条）；
-   阶段 9 起并入 67 条人工确认候选，评测集扩为 167 条（holdout 30→97），扩样前后 holdout 不可直接比较 */
+   阶段 9 并入 67 条候选扩为 167 条（holdout 30→97），阶段 9b 清理 35 条重复后为 132 条（holdout 62）；
+   扩样 / 清理前后 holdout 分母不同，数字均不可直接比较 */
 const HISTORY = [
   { tag: '阶段 0 · 基线（gold 审计后）', algo: 'hit / total', trainHit1: 0.9571, holdoutHit1: 0.8333,
     trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9000, note: '修正 10 条 gold 后重算' },
@@ -54,7 +56,9 @@ const HISTORY = [
   { tag: '阶段 8 · 新增 6 个高判别症状', algo: 'throbbing_headache/nasal_itch/ear_fullness/interdigital_itch/annular_rash/radiating_flank_pain（权重 0.30–0.40）', trainHit1: 0.9571, holdoutHit1: 0.8667,
     trainHit3: 0.9857, holdoutHit3: 0.9667, trainMrr: 0.9714, holdoutMrr: 0.9167, note: '不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率' },
   { tag: '阶段 9 · 评测集扩样（holdout 30→97）', algo: '当前代码 / 并入 67 条人工确认候选（全 holdout）', trainHit1: 0.9571, holdoutHit1: 0.8969,
-    trainHit3: 0.9857, holdoutHit3: 0.9485, trainMrr: 0.9714, holdoutMrr: 0.9227, note: '评测集 100→167 条（train 70 不变 / holdout 30→97）。holdout 集合已变，扩样前后 holdout 数字不可直接比较（分母 30→97，且新增样本覆盖大量易混对与 6 个新症状）；train 数字不变' }
+    trainHit3: 0.9857, holdoutHit3: 0.9485, trainMrr: 0.9714, holdoutMrr: 0.9227, note: '评测集 100→167 条（train 70 不变 / holdout 30→97）。holdout 集合已变，扩样前后 holdout 数字不可直接比较（分母 30→97，且新增样本覆盖大量易混对与 6 个新症状）；train 数字不变' },
+  { tag: '阶段 9b · 清理重复样本（del 35 条）', algo: '当前代码 / 清理后评测集', trainHit1: 0.9571, holdoutHit1: 0.8710,
+    trainHit3: 0.9857, holdoutHit3: 0.9194, trainMrr: 0.9714, holdoutMrr: 0.8952, note: '删除 30 条 train 泄漏 + 5 条重复，holdout 97→62（总 167→132），重建基线；此前 holdout 89.7% 因泄漏不采信' }
 ];
 
 const html = fs.readFileSync(HTML, 'utf8');

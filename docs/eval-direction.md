@@ -1,6 +1,6 @@
 # 方向评测（Hit@1 / Hit@3 / MRR）
 
-> 由 `tools/eval-direction.js` 自动生成。数据集 `data/direction-eval.json`：167 条（train 70 / holdout 97）。
+> 由 `tools/eval-direction.js` 自动生成。数据集 `data/direction-eval.json`：132 条（train 70 / holdout 62）。
 > gold 由 `CONDITIONS` 的 core 症状 + 人工判定确定，未使用 `scoreConditions` 输出反填。
 
 ## 当前指标
@@ -8,8 +8,8 @@
 | 分组 | 条数 | Hit@1 | Hit@3 | MRR |
 | --- | --- | --- | --- | --- |
 | train | 70 | 95.7% | 98.6% | 0.9714 |
-| holdout | 97 | 89.7% | 94.8% | 0.9227 |
-| 全部 | 167 | 92.2% | 96.4% | 0.9431 |
+| holdout | 62 | 87.1% | 91.9% | 0.8952 |
+| 全部 | 132 | 91.7% | 95.5% | 0.9356 |
 
 ## 改动前后对比
 
@@ -26,6 +26,7 @@
 | 阶段 7 · 补齐典型病程 | typicalDays ±15%（ageDuration=true 试跑） | 0.8571 | 0.8000 | 0.9857 | 0.9667 | 0.9214 | 0.8833 | 未启用：补齐 20 条 typicalDays 后 holdout Hit@1 86.7%→80.0%、Hit@3 持平 96.7%，未满足「两项均不降且一项严格提升」；ageDuration 保持 false |
 | 阶段 8 · 新增 6 个高判别症状 | throbbing_headache/nasal_itch/ear_fullness/interdigital_itch/annular_rash/radiating_flank_pain（权重 0.30–0.40） | 0.9571 | 0.8667 | 0.9857 | 0.9667 | 0.9714 | 0.9167 | 不倒退：holdout Hit@1 86.7%、Hit@3 96.7%，与基线一致。评测集不含这 6 个新症状样本，因此只能说明不倒退、为后续扩样做准备，不宣称提升准确率 |
 | 阶段 9 · 评测集扩样（holdout 30→97） | 当前代码 / 并入 67 条人工确认候选（全 holdout） | 0.9571 | 0.8969 | 0.9857 | 0.9485 | 0.9714 | 0.9227 | 评测集 100→167 条（train 70 不变 / holdout 30→97）。holdout 集合已变，扩样前后 holdout 数字不可直接比较（分母 30→97，且新增样本覆盖大量易混对与 6 个新症状）；train 数字不变 |
+| 阶段 9b · 清理重复样本（del 35 条） | 当前代码 / 清理后评测集 | 0.9571 | 0.8710 | 0.9857 | 0.9194 | 0.9714 | 0.8952 | 删除 30 条 train 泄漏 + 5 条重复，holdout 97→62（总 167→132），重建基线；此前 holdout 89.7% 因泄漏不采信 |
 
 ## 8 个典型输入 Top1（回归对比）
 
@@ -56,7 +57,7 @@
 
 典型变化：咽痛+发热的「手足口病」被挤出 Top3，由流感/感冒补位；头痛+恶心的「中暑」被挤出。
 
-## 错例（gold 未进 Top1，共 13 条）
+## 错例（gold 未进 Top1，共 11 条）
 
 | 编号 | 分组 | 输入症状 | gold | 当前 Top1 | 排名 |
 | --- | --- | --- | --- | --- | --- |
@@ -67,8 +68,6 @@
 | d085 | train | fever + dry_cough | pneumonia | 急性支气管炎 | 未进 Top8 |
 | d087 | train | dry_cough + night_sweat | bronchitis | 肺结核（需排查） | 第 2 位 |
 | d090 | holdout | flank_pain + hematuria | uti | 泌尿系结石 | 未进 Top8 |
-| d101 | holdout | runny_nose + congestion + sneeze | cold | 过敏性鼻炎 | 第 2 位 |
-| d102 | holdout | sore_throat + congestion | cold | 急性咽炎 / 扁桃体炎 | 第 2 位 |
 | d106 | holdout | nasal_itch + eye_itch | allergic_rhinitis | （无匹配） | 未进 Top8 |
 | d112 | holdout | fever + chest_tight | pneumonia | 流行性感冒 | 未进 Top8 |
 | d129 | holdout | radiating_flank_pain + hematuria | kidney_stone | （无匹配） | 未进 Top8 |
