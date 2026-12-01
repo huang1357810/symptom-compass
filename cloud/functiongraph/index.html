@@ -325,8 +325,9 @@
   .mq-foods{display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:12px; font-size:13px; color:#41615f}
   .mq-foods label{display:inline-flex; align-items:center; gap:6px; cursor:pointer}
   .mq-actions{margin-top:12px}
-  .medask-name{font-size:12px; color:#0b6f68; align-self:center; white-space:nowrap}
-  .medask-name.warn{color:#8a5a12}
+  .med-row textarea{flex:1; min-width:0; padding:9px 11px; font-size:13px; color:inherit; border:1px solid #dbe9e7; border-radius:10px; background:#fff; outline:none; resize:vertical; line-height:1.6; font-family:inherit}
+  .med-row textarea:focus{border-color:var(--teal); box-shadow:0 0 0 3px rgba(14,143,134,.1)}
+  .medask-cache{font-size:11.5px; color:#93aeab; margin-top:6px}
   .medask-quickbar{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
   .medask-quick{font-size:12.5px; padding:5px 11px; border-radius:999px; border:1px solid #dbe9e7; background:#fff; color:#25514f; cursor:pointer}
   .medask-quick:hover{border-color:#0e8f86; color:#0e8f86}
@@ -1180,24 +1181,18 @@
       <h2 id="medAskTitle">用药问答</h2>
       <span class="pill">AI 直答</span>
     </div>
-    <p class="hint">输入两种药，或一种药 + 一种食物，问问能不能一起用。（AI 回答仅供参考，不给剂量、不推荐品牌）</p>
+    <p class="hint">用一句话问：两种药 / 一种药和一种食物能不能一起用。（AI 回答仅供参考，不给剂量、不推荐品牌）</p>
     <div class="med-row">
-      <input id="medAskA" type="text" list="medAskList" autocomplete="off" placeholder="药 A，如 华法林">
-      <span class="medask-name" id="medAskAName"></span>
+      <textarea id="medAskQ" rows="2" placeholder="例如：我在吃华法林，牙疼能吃布洛芬吗 / 吃完头孢能喝酒吗 / 他汀和西柚能一起吃吗"></textarea>
     </div>
-    <div class="med-row" style="margin-top:8px">
-      <input id="medAskB" type="text" list="medAskList" autocomplete="off" placeholder="药 B 或食物，如 布洛芬 / 西柚">
-      <span class="medask-name" id="medAskBName"></span>
-    </div>
-    <datalist id="medAskList"></datalist>
     <div class="medask-quickbar">
-      <button type="button" class="medask-quick" data-food="西柚">西柚</button>
-      <button type="button" class="medask-quick" data-food="酒精">酒精</button>
-      <button type="button" class="medask-quick" data-food="牛奶/钙片">牛奶/钙片</button>
-      <button type="button" class="medask-quick" data-food="咖啡">咖啡</button>
+      <button type="button" class="medask-quick" data-q="华法林和布洛芬能一起吃吗">华法林 + 布洛芬</button>
+      <button type="button" class="medask-quick" data-q="吃完头孢能喝酒吗">头孢 + 喝酒</button>
+      <button type="button" class="medask-quick" data-q="他汀和西柚能一起吃吗">他汀 + 西柚</button>
+      <button type="button" class="medask-quick" data-q="左氧氟沙星和牛奶能一起吃吗">左氧氟沙星 + 牛奶</button>
     </div>
     <div class="mq-actions">
-      <button type="button" class="btn primary" id="medAskBtn">查一下</button>
+      <button type="button" class="btn primary" id="medAskBtn">问一下</button>
     </div>
     <div id="medAskResult" class="medask-result hidden" aria-live="polite"></div>
   </section>
@@ -3849,31 +3844,36 @@ function initMedQuery(){
 /* =========================================================
    用药问答（AI 直答；只回答能否同用，不出剂量/品牌/诊断）
    ========================================================= */
-const MED_ASK_SYSTEM = `你是「明辨康途」的用药安全助手，回答两种药、或一种药和一种食物能不能一起用。
-先说结论，再说原因，最后说怎么做。总共不超过 120 字。
+const MED_ASK_SYSTEM = `你是「明辨康途」的用药问答助手。用户会用一句话问两种药、或一种药和一种食物能不能一起用。
+先用一句话给出结论，再一句话说原因，最后一句说怎么做，总共不超过 150 字。
 
 结论只能从这个集合里选：
 不建议同用 / 可以同用但需间隔 / 可以同用 / 我不确定
 
 示例 1
-问：华法林 与 布洛芬
-答：不建议同用。两者都影响凝血，合用显著增加消化道出血风险。需要止痛请先咨询医生换药。
+问：我在吃华法林，牙疼能吃布洛芬吗
+答：不建议同用。两者都影响凝血，合用会显著增加消化道出血风险。止痛请先问医生换一种药。
 
 示例 2
-问：左氧氟沙星 与 牛奶
-答：可以同用但需间隔。牛奶中的钙会与喹诺酮类结合，降低吸收。间隔 2 小时以上服用。
+问：吃完头孢能喝酒吗
+答：不建议。头孢与酒精会引起双硫仑样反应，可能出现面部潮红、心悸、恶心。用药期间及停药后数天内都不要饮酒。
 
 示例 3
-问：蒙脱石散 与 西柚
+问：蒙脱石散和西柚能一起吃吗
 答：我不确定。蒙脱石散是肠道吸附剂，与西柚没有已知的明确相互作用，但资料有限，无法给出确定结论。
 
-规则：没有把握时必须说「我不确定」。原因里请点出机制名称（如 CYP3A4 抑制、双硫仑样反应、吸收络合）。
-不要给剂量。不要推荐品牌。`;
+规则：
+- 没有把握时必须回答「我不确定」，不要猜测
+- 原因里点出机制名称，如 CYP3A4 抑制、双硫仑样反应、吸收络合、出血风险叠加
+- 不要给剂量，不要推荐品牌
+- 如果用户问的内容与用药无关，回答「我只回答用药相关的问题」`;
 
-const MED_ASK_CACHE_PREFIX = 'mingbian.medask.v1:';
+const MED_ASK_CACHE_STORE = 'mingbian.medask.cache.v1';
 const MED_ASK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MED_ASK_MAX = 200;
 
-function medAskClip(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 60); }
+function medAskClip(s){ return String(s == null ? '' : s).trim().slice(0, 120); }
+function medAskNorm(s){ return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
 async function medAskSha256(s){
   try {
@@ -3887,30 +3887,46 @@ async function medAskSha256(s){
   return 'fallback-' + (h >>> 0).toString(16);
 }
 
-function medAskCacheGet(key){
-  try {
-    if (typeof sessionStorage === 'undefined') return null;
-    const raw = sessionStorage.getItem(MED_ASK_CACHE_PREFIX + key);
-    if (!raw) return null;
-    const o = JSON.parse(raw);
-    if (!o || typeof o.t !== 'number' || Date.now() - o.t > MED_ASK_TTL_MS) return null;
-    return typeof o.a === 'string' ? o.a : null;
-  } catch (e) { return null; }
+/* 清理：移除过期/非法条目；超过上限（200）时删最早的一半（保留较新） */
+function medAskCacheClean(list){
+  const now = Date.now();
+  let out = (Array.isArray(list) ? list : []).filter(e =>
+    e && typeof e.k === 'string' && typeof e.t === 'number' && typeof e.a === 'string' && (now - e.t) <= MED_ASK_TTL_MS);
+  out.sort((a, b) => a.t - b.t);
+  if (out.length > MED_ASK_MAX) out = out.slice(Math.floor(out.length / 2));
+  return out;
 }
-function medAskCacheSet(key, answer){
+function medAskCacheLoad(){
   try {
-    if (typeof sessionStorage === 'undefined') return;
-    sessionStorage.setItem(MED_ASK_CACHE_PREFIX + key, JSON.stringify({ t: Date.now(), a: answer }));
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(MED_ASK_CACHE_STORE);
+    let list = [];
+    try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
+    const cleaned = medAskCacheClean(list);
+    if (JSON.stringify(cleaned) !== JSON.stringify(list)) localStorage.setItem(MED_ASK_CACHE_STORE, JSON.stringify(cleaned));
+    return cleaned;
+  } catch (e) { return []; }
+}
+function medAskCacheRead(key){
+  const hit = medAskCacheLoad().find(e => e.k === key);
+  return hit ? hit.a : null;
+}
+function medAskCacheWrite(key, answer){
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const list = medAskCacheLoad().filter(e => e.k !== key);
+    list.push({ k: key, t: Date.now(), a: answer });
+    localStorage.setItem(MED_ASK_CACHE_STORE, JSON.stringify(medAskCacheClean(list)));
   } catch (e) { /* 存储不可用时忽略 */ }
 }
 
-/* 请求模型：返回 {kind:'ok'|'invalid'|'ratelimit'|'error', answer, a, b, cached} */
-async function medAskRequest(aRaw, bRaw){
-  const a = medAskClip(aRaw), b = medAskClip(bRaw);
-  if (!a || !b) return { kind: 'invalid', a: a, b: b };
-  const key = await medAskSha256(a + '|' + b);
-  const cached = medAskCacheGet(key);
-  if (cached !== null) return { kind: 'ok', answer: cached, a: a, b: b, cached: true };
+/* 请求模型：返回 {kind:'ok'|'invalid'|'ratelimit'|'error', answer, q, cached}；q 为整句原文（trim+截断 120） */
+async function medAskRequest(qRaw){
+  const q = medAskClip(qRaw);
+  if (q.replace(/\s+/g, '').length < 2) return { kind: 'invalid', q: q };
+  const key = await medAskSha256(medAskNorm(q));
+  const cached = medAskCacheRead(key);
+  if (cached !== null) return { kind: 'ok', answer: cached, q: q, cached: true };
   let resp = null;
   try {
     resp = await fetch('/api/chat', {
@@ -3919,7 +3935,7 @@ async function medAskRequest(aRaw, bRaw){
       body: JSON.stringify({
         messages: [
           { role: 'system', content: MED_ASK_SYSTEM },
-          { role: 'user', content: a + ' 与 ' + b }
+          { role: 'user', content: q }
         ],
         model: 'qwen-plus',
         max_tokens: 250,
@@ -3927,81 +3943,74 @@ async function medAskRequest(aRaw, bRaw){
       })
     });
   } catch (e) {
-    return { kind: 'error', a: a, b: b };
+    return { kind: 'error', q: q };
   }
-  if (resp && resp.status === 429) return { kind: 'ratelimit', a: a, b: b };
+  if (resp && resp.status === 429) return { kind: 'ratelimit', q: q };
   let data = null;
   try { data = await resp.json(); } catch (e) { data = null; }
   if (!resp || !resp.ok || !data || data.ok !== true || typeof data.content !== 'string') {
-    return { kind: 'error', a: a, b: b };
+    return { kind: 'error', q: q };
   }
-  medAskCacheSet(key, data.content);
-  return { kind: 'ok', answer: data.content, a: a, b: b, cached: false };
+  medAskCacheWrite(key, data.content);
+  return { kind: 'ok', answer: data.content, q: q, cached: false };
 }
 
-/* 渲染：问句 + 回答（转义）；「我不确定」用灰色样式 */
-function medAskHtml(aRaw, bRaw, result){
+/* 渲染：问句 + 回答（转义）；「我不确定」灰色；命中缓存加小字 */
+function medAskHtml(qRaw, result){
   const kind = result && result.kind;
-  const a = (result && result.a != null) ? result.a : medAskClip(aRaw);
-  const b = (result && result.b != null) ? result.b : medAskClip(bRaw);
-  const top = '<div class="medask-q">问：' + esc(a) + ' 与 ' + esc(b) + '</div>';
-  if (kind === 'invalid') return { className: '', html: top + '<div class="medask-msg">请把两种药物（或一种药和一种食物）都填上再查询。</div>' };
+  const q = (result && result.q != null) ? result.q : medAskClip(qRaw);
+  const top = q ? '<div class="medask-q">问：' + esc(q) + '</div>' : '';
+  if (kind === 'invalid') return { className: '', html: top + '<div class="medask-msg">说说你在吃什么药、想和什么一起吃</div>' };
   if (kind === 'ratelimit') return { className: '', html: top + '<div class="medask-msg warn">问得太频繁，请稍后再试</div>' };
-  if (kind === 'error') return { className: '', html: top + '<div class="medask-msg warn">AI 暂不可用，请稍后再试或查看药品说明书</div>' };
+  if (kind === 'error') return { className: '', html: top + '<div class="medask-msg warn">AI 暂不可用，请稍后再试</div>' };
   const ans = String((result && result.answer) || '');
   const unsure = ans.indexOf('我不确定') !== -1;
-  return { className: 'medask-ans' + (unsure ? ' unsure' : ''), html: top + '<div class="medask-a' + (unsure ? ' unsure' : '') + '">' + esc(ans) + '</div>' };
+  const cacheNote = (result && result.cached) ? '<div class="medask-cache">（结果来自本地缓存）</div>' : '';
+  return { className: 'medask-ans' + (unsure ? ' unsure' : ''), html: top + '<div class="medask-a' + (unsure ? ' unsure' : '') + '">' + esc(ans) + '</div>' + cacheNote };
 }
 
-/* 视图绑定 */
+/* 视图绑定：单文本框整句提问；示例按钮只填充不发送 */
 function initMedAsk(){
   const card = document.getElementById('medAskCard');
   if (!card) return;
-  const a = document.getElementById('medAskA');
-  const b = document.getElementById('medAskB');
-  const aName = document.getElementById('medAskAName');
-  const bName = document.getElementById('medAskBName');
+  const q = document.getElementById('medAskQ');
   const btn = document.getElementById('medAskBtn');
   const resultBox = document.getElementById('medAskResult');
-  const listEl = document.getElementById('medAskList');
-  if (listEl) listEl.innerHTML = MED_DICT.map(m => '<option value="' + esc(m.n) + '"></option>').join('');
+  let asking = false;
 
-  function updName(input, span){
-    if (!input || !span) return;
-    const raw = String(input.value || '').trim();
-    if (!raw){ span.textContent = ''; span.className = 'medask-name'; return; }
-    const hit = matchMedName(raw);
-    span.textContent = hit ? ('→ ' + hit.name) : '';
-    span.className = 'medask-name';
-  }
-  if (a) a.addEventListener('input', () => updName(a, aName));
-  if (b) b.addEventListener('input', () => updName(b, bName));
   if (card.querySelectorAll){
-    card.querySelectorAll('.medask-quick').forEach(q => q.addEventListener('click', () => {
-      if (!b) return;
-      b.value = q.getAttribute('data-food') || q.textContent.trim();
-      updName(b, bName);
+    card.querySelectorAll('.medask-quick').forEach(b => b.addEventListener('click', () => {
+      if (!q) return;
+      q.value = b.getAttribute('data-q') || b.textContent.trim();
+      if (q.focus) q.focus();
     }));
   }
 
   async function doAsk(){
-    if (!a || !b) return;
-    const av = String(a.value || '').trim();
-    const bv = String(b.value || '').trim();
-    if (!av || !bv){
-      const v0 = medAskHtml(av, bv, { kind: 'invalid' });
+    if (asking) return;
+    const raw = q ? String(q.value || '') : '';
+    if (medAskClip(raw).replace(/\s+/g, '').length < 2){
+      const v0 = medAskHtml(raw, { kind: 'invalid', q: medAskClip(raw) });
       if (resultBox){ resultBox.className = 'medask-result'; resultBox.innerHTML = v0.html; }
       return;
     }
+    asking = true;
     if (btn){ btn.disabled = true; btn.textContent = '查询中…'; }
     let res;
-    try { res = await medAskRequest(av, bv); }
-    catch (e) { res = { kind: 'error', a: medAskClip(av), b: medAskClip(bv) }; }
-    const v = medAskHtml(av, bv, res);
+    try { res = await medAskRequest(raw); }
+    catch (e) { res = { kind: 'error', q: medAskClip(raw) }; }
+    const v = medAskHtml(raw, res);
     if (resultBox){ resultBox.className = 'medask-result ' + v.className; resultBox.innerHTML = v.html; }
-    if (btn){ btn.disabled = false; btn.textContent = '查一下'; }
+    asking = false;
+    if (btn){ btn.disabled = false; btn.textContent = '问一下'; }
   }
+
   if (btn) btn.addEventListener('click', doAsk);
+  if (q && q.addEventListener){
+    q.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); doAsk(); }
+    });
+  }
 }
 
 /* =========================================================
