@@ -874,11 +874,11 @@
       <button type="button" class="agent-example" onclick="var e=document.getElementById('agentInput');if(e){e.value='孩子手上起了疹子';e.focus();}">孩子手上起了疹子</button>
     </div>
     <div class="agent-compose">
-      <textarea id="agentInput" rows="2" placeholder="说说哪里不舒服，比如：这两天嗓子疼，还有点发烧"></textarea>
+      <textarea id="agentInput" rows="2" placeholder="一句话就行，比如「咳嗽三天，有痰」"></textarea>
       <button class="btn primary" id="agentSend" type="button">发送</button>
     </div>
     <div class="agent-tip">
-      判断由本地规则完成，模型只把你说的话转成症状，不参与判红定级；对话内容会发送到模型服务，不含照片和身份信息。
+      判断在你自己手机上做，模型只把你说的话转成症状；对话内容会发给模型，不含照片和身份信息。
     </div>
     <button class="agent-reset" id="agentReset" type="button">重新开始</button>
   </section>
@@ -889,7 +889,7 @@
     <div class="sec-head">
       <h2>哪里不舒服？</h2>
       <span class="spacer"></span>
-      <span class="pill" id="count">已选 0 项</span>
+      <span class="pill" id="count">还没选</span>
         <button type="button" class="link-clear hidden" id="clearInline">清空已选</button>
     </div>
 
@@ -1192,7 +1192,7 @@
       <span class="spacer"></span>
       <button class="btn ghost" id="triageBack" style="padding:8px 15px; font-size:13px">返回修改症状</button>
     </div>
-    <p class="hint" style="margin-top:12px">这三个问题会明显影响分诊结论，请按实际情况选择。</p>
+    <p class="hint" style="margin-top:12px">答得越实在，结果越准。</p>
     <div id="questions"></div>
     <div class="actions">
       <button class="btn ghost" id="skipTriage">跳过</button>
@@ -4345,7 +4345,7 @@ function toggle(id){
 
 function updateCount(){
   const n = selected.size;
-  document.getElementById('count').textContent = '已选 ' + n + ' 项';
+  document.getElementById('count').textContent = n ? ('已选 ' + n + ' 项') : '还没选';
   const ci = document.getElementById('clearInline');
   if (ci) ci.classList.toggle('hidden', n === 0);
   document.getElementById('go').disabled = n === 0;
@@ -6512,7 +6512,7 @@ async function showResults(){
 
   /* 结果列表 */
   const list = document.getElementById('list');
-  const hintHtml = '<p class="hint">按症状吻合程度排序。<b>“匹配度”只表示与你所选症状的吻合程度，不代表真实患病概率</b>，同一种表现可能对应多种情况，最终判断需要医生结合查体与检查。</p>';
+  const hintHtml = '<p class="hint">按接近程度排的，不是患病概率。同样的表现可能对应好几种情况，最后还得医生结合检查判断。</p>';
   const degraded = results.length > 0 && results[0].degraded === true;
   const degradedHint = '<p class="hint"><b>' + DEGRADED_TITLE + '</b>：' + DEGRADED_HINT + '</p>';
 
@@ -6533,8 +6533,8 @@ async function showResults(){
     } else {
       list.innerHTML =
         '<div class="empty card fade">' +
-          '<div class="big">没有匹配到足够接近的情况</div>' +
-          '<p>你选择的症状组合比较复杂或不够典型。建议补充更多症状后重试，或直接到医院让医生面诊。</p>' +
+          '<div class="big">这次的描述我还拿不准</div>' +
+          '<p>可以再补一两个症状，或者直接去医院让医生看看。</p>' +
         '</div>';
     }
   } else {
