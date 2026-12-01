@@ -2197,7 +2197,32 @@ const INTERACTION_RULES = [
   { pairAny: [/蒙脱石散/], level: 'yellow',
     text: '蒙脱石散会吸附同时服用的其他药物，需要与其他药间隔 2 小时以上' },
   { pairAny: [/益生菌/], level: 'yellow',
-    text: '益生菌与抗生素需间隔 2 小时以上（若同时在用抗生素）' }
+    text: '益生菌与抗生素需间隔 2 小时以上（若同时在用抗生素）' },
+  /* —— 追加：用药自查的药药组合（同类叠加 / 复方成分重复）—— */
+  { pairDistinct: [/布洛芬|萘普生|双氯芬酸/], level: 'red', queryOnly: true,
+    text: '两种同类止痛药（NSAID）叠加会明显增加消化道出血与肾损伤风险，不要同时使用' },
+  { pairDistinct: [/复方氨酚烷胺|氨酚黄那敏|感冒灵/], level: 'red', queryOnly: true,
+    text: '多种感冒药常含同一成分，叠加会过量伤肝；不要同时服用两种复方感冒药' }
+];
+
+/* 食物/饮品与药物的相互作用（用药自查用；food 与页面复选框取值一致） */
+const FOOD_INTERACTIONS = [
+  { re: /硝苯地平|非洛地平|氨氯地平|左旋氨氯地平/, food: '西柚', level: 'yellow',
+    text: '西柚会抑制代谢酶，可能使这类降压药在体内蓄积，导致血压过低或心率异常' },
+  { re: /阿托伐他汀|辛伐他汀|洛伐他汀/, food: '西柚', level: 'red',
+    text: '西柚会显著升高这类他汀的血药浓度，增加肌肉损伤风险；出现不明原因的肌痛、乏力要及时就医' },
+  { re: /头孢/, food: '酒精', level: 'red',
+    text: '饮酒后使用头孢类抗菌药可能引起双硫仑样反应（面部潮红、心悸、恶心），用药期间及停药后数天内都应避免饮酒' },
+  { re: /甲硝唑/, food: '酒精', level: 'red',
+    text: '甲硝唑与酒精同用可能引起双硫仑样反应，用药期间及停药后数天内都应避免饮酒' },
+  { re: /对乙酰氨基酚/, food: '酒精', level: 'yellow',
+    text: '饮酒会增加对乙酰氨基酚的肝损伤风险，避免同时饮酒或长期大量饮酒后服用' },
+  { re: /氯苯那敏|扑尔敏|苯海拉明|氯雷他定|西替利嗪/, food: '酒精', level: 'yellow',
+    text: '酒精会加重抗组胺药的嗜睡和头晕，服药期间避免饮酒、驾车或操作机器' },
+  { re: /四环素|左氧氟沙星/, food: '乳制品/钙', level: 'yellow',
+    text: '牛奶、钙片会与这类抗菌药结合，降低吸收，建议与乳制品间隔 2 小时以上' },
+  { re: /布洛芬|萘普生|双氯芬酸|阿司匹林/, food: '酒精', level: 'yellow',
+    text: '饮酒会加重这类止痛药对胃黏膜的刺激，增加消化道出血风险' }
 ];
 
 /* 纯函数：返回需要提示的用药安全问题 */
@@ -2219,6 +2244,8 @@ function safetyCheck(age, chronic, results){
   });
 
   INTERACTION_RULES.forEach(rule => {
+    /* queryOnly 规则只供「用药自查」，不参与分诊结果页，保证原有用药提示不变 */
+    if (rule.queryOnly) return;
     if (rule.pair){
       const [a, b] = rule.pair;
       const hitA = meds.some(n => a.test(n));
