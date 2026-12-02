@@ -745,6 +745,19 @@ async function handleChat(request, env) {
   }
 }
 
+/* 诊断字段：只暴露布尔与配置名/错误串，不泄露密钥内容；仅 ?debug=1 时返回 */
+function buildNluDiag(env) {
+  return {
+    enabled: env.LLM_NLU_ENABLED === 'true',
+    enabledRaw: typeof env.LLM_NLU_ENABLED === 'string' ? env.LLM_NLU_ENABLED : typeof env.LLM_NLU_ENABLED,
+    hasKey: typeof env.LLM_API_KEY === 'string' && env.LLM_API_KEY.length > 0,
+    hasKv: !!env.FEEDBACK_KV,
+    model: env.LLM_MODEL || null,
+    llmError: extractSymptoms.lastError || null,
+    base: env.LLM_BASE_URL ? String(env.LLM_BASE_URL).replace(/^https?:\/\//, '').split('/')[0] : null
+  };
+}
+
 async function handleNlu(request, env) {
   if (request.method === 'OPTIONS') return json({ ok: true });
   if (request.method !== 'POST') return jsonNoStore({ ok: false, error: 'method_not_allowed' }, 405);
@@ -755,28 +768,20 @@ async function handleNlu(request, env) {
   if (!nlu.ok) return jsonNoStore({ ok: false, error: nlu.error }, nlu.status || 400);
   const text = nlu.text;
 
-  /* 诊断字段：只暴露布尔与配置项，不泄露密钥内容 */
-  const diag = {
-    enabled: env.LLM_NLU_ENABLED === 'true',
-    enabledRaw: typeof env.LLM_NLU_ENABLED === 'string' ? env.LLM_NLU_ENABLED : typeof env.LLM_NLU_ENABLED,
-    hasKey: typeof env.LLM_API_KEY === 'string' && env.LLM_API_KEY.length > 0,
-    hasKv: !!env.FEEDBACK_KV,
-    model: env.LLM_MODEL || null,
-    llmError: extractSymptoms.lastError || null,
-    base: env.LLM_BASE_URL ? String(env.LLM_BASE_URL).replace(/^https?:\/\//, '').split('/')[0] : null
-  };
+  const wantDebug = new URL(request.url).searchParams.get('debug') === '1';
+  const withDiag = (payload) => wantDebug ? Object.assign({}, payload, { diag: buildNluDiag(env) }) : payload;
 
   /* 灰度关闭或 KV 缺失：直接走本地（前端用 parseSymptoms 解析） */
   if (env.LLM_NLU_ENABLED !== 'true' || !env.FEEDBACK_KV) {
-    return jsonNoStore({ ok: true, symptoms: [], negated: [], source: 'local', diag });
+    return jsonNoStore(withDiag({ ok: true, symptoms: [], negated: [], source: 'local' }));
   }
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (await nluRateLimited(env, ip)) return jsonNoStore({ ok: false, error: 'too_many' }, 429);
 
   const r = await extractSymptoms(env, text);
-  if (!r) return jsonNoStore({ ok: true, symptoms: [], negated: [], source: 'local', diag });
-  return jsonNoStore({ ok: true, symptoms: r.symptoms, negated: r.negated, source: 'llm', diag });
+  if (!r) return jsonNoStore(withDiag({ ok: true, symptoms: [], negated: [], source: 'local' }));
+  return jsonNoStore(withDiag({ ok: true, symptoms: r.symptoms, negated: r.negated, source: 'llm' }));
 }
 
 /* ---------------- 账号时间轴（需登录） ---------------- */

@@ -28,7 +28,8 @@ function okResponse(contentObj) {
   const llm = await import(pathToFileURL(path.join(ROOT, 'worker', 'llm.mjs')).href);
 
   const errors = [];
-  const ok = (name, cond, detail) => { if (!cond) errors.push(name + (detail ? '：' + detail : '')); };
+  let total = 0;
+  const ok = (name, cond, detail) => { total++; if (!cond) errors.push(name + (detail ? '：' + detail : '')); };
   const env = { LLM_API_KEY: 'test-key' };   /* 无 FEEDBACK_KV → 不缓存，避免干扰 */
 
   /* 1. 正常返回：过滤白名单、去重、最多 8 */
@@ -99,11 +100,62 @@ function okResponse(contentObj) {
   ok('worker 症状白名单与 site 一致', idModule.SYMPTOM_IDS.slice().sort().join(',') === siteIds);
   ok('白名单数量与 site 一致', idModule.SYMPTOM_IDS.length === sandbox.__out.SYMPTOM_IDS.length, idModule.SYMPTOM_IDS.length);
 
+  /* 7. /api/nlu 的 diag 仅 ?debug=1 返回，且不含密钥片段 */
+  {
+    const vm = require('vm');
+    const auth = await import(pathToFileURL(path.join(ROOT, 'worker', 'auth.mjs')).href);
+    const { summarizeFeedback } = await import(pathToFileURL(path.join(ROOT, 'worker', 'feedback-stats.mjs')).href);
+    const { validateEvals } = await import(pathToFileURL(path.join(ROOT, 'worker', 'evals-schema.mjs')).href);
+    const validate = await import(pathToFileURL(path.join(ROOT, 'worker', 'validate.mjs')).href);
+    const evalsSeed = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker', 'evals-seed.json'), 'utf8'));
+    let src = fs.readFileSync(path.join(ROOT, 'worker', 'index.js'), 'utf8');
+    src = src.replace(/^import \{ summarizeFeedback \} from '\.\/feedback-stats\.mjs';$/m, '');
+    src = src.replace(/^import \{ validateEvals \} from '\.\/evals-schema\.mjs';$/m, '');
+    src = src.replace(/^import \{[\s\S]*?\} from '\.\/auth\.mjs';$/m, '');
+    src = src.replace(/^import evalsSeed from '\.\/evals-seed\.json';$/m, '');
+    src = src.replace(/^import \{ extractSymptoms \} from '\.\/nlu-llm\.mjs';$/m, '');
+    src = src.replace(/^import \{ analyzeSkin, SKIN_PROMPT_VERSION \} from '\.\/skin-ai\.mjs';$/m, '');
+    src = src.replace(/^import \{ sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth \} from '\.\/validate\.mjs';$/m, '');
+    src = src.replace('export default {', 'globalThis.__worker = {');
+    const mapStore = new Map();
+    const kv = { async get(k) { return mapStore.has(k) ? mapStore.get(k) : null; }, async put(k, v) { mapStore.set(k, String(v)); }, async delete(k) { mapStore.delete(k); }, async list() { return { keys: [], list_complete: true }; } };
+    const sandbox = Object.assign({}, globalThis, {
+      URL, Response, Request, Headers, crypto: globalThis.crypto, AbortController,
+      TextEncoder, TextDecoder, setTimeout, clearTimeout,
+      summarizeFeedback, validateEvals, evalsSeed,
+      fetch: async () => ({ ok: false, status: 500, async json() { return {}; } }),
+      extractSymptoms: async () => null,
+      analyzeSkin: async () => null, SKIN_PROMPT_VERSION: 'skin-v1',
+      register: auth.register, login: auth.login, logout: auth.logout, me: auth.me,
+      recover: auth.recover, deleteAccount: auth.deleteAccount, resolveFeedbackOwner: auth.resolveFeedbackOwner,
+      listUsers: auth.listUsers, userFeedback: auth.userFeedback,
+      timelineGet: auth.timelineGet, timelineAppend: auth.timelineAppend, timelineClear: auth.timelineClear,
+      getCookie: auth.getCookie, sessionCookie: auth.sessionCookie, clearCookie: auth.clearCookie, jsonNoStore: auth.jsonNoStore,
+      sanitizeChat: validate.sanitizeChat, sanitizeNlu: validate.sanitizeNlu, sanitizeSkin: validate.sanitizeSkin, buildHealth: validate.buildHealth,
+      __worker: null
+    });
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox, { timeout: 10000 });
+    const worker = sandbox.__worker;
+    /* 用「灰度关闭」分支（不触达模型），只为看 diag 是否随 ?debug=1 出现 */
+    const envNlu = { LLM_NLU_ENABLED: 'false', LLM_API_KEY: 'sk-SECRET-123', FEEDBACK_KV: kv };
+    const askNlu = (qs) => worker.fetch(new Request('https://x/api/nlu' + qs, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '1.1.1.1' }, body: JSON.stringify({ text: '发烧嗓子疼' })
+    }), envNlu);
+    const noDbg = await (await askNlu('')).json();
+    const withDbg = await (await askNlu('?debug=1')).json();
+    ok('/api/nlu 无 debug 不含 diag', !('diag' in noDbg), JSON.stringify(Object.keys(noDbg)));
+    ok('/api/nlu 无 debug 保留 ok/symptoms/negated/source', noDbg.ok === true && Array.isArray(noDbg.symptoms) && Array.isArray(noDbg.negated) && noDbg.source === 'local', JSON.stringify(Object.keys(noDbg)));
+    ok('/api/nlu ?debug=1 含 diag', !!withDbg.diag && typeof withDbg.diag === 'object', JSON.stringify(withDbg.diag));
+    ok('/api/nlu diag 不含密钥片段', JSON.stringify(withDbg.diag).indexOf('sk-SECRET-123') === -1, JSON.stringify(withDbg.diag));
+    ok('/api/nlu diag 值只含布尔/字符串/null', Object.keys(withDbg.diag || {}).every(k => { const v = withDbg.diag[k]; return v === null || typeof v === 'boolean' || typeof v === 'string'; }), JSON.stringify(withDbg.diag));
+  }
+
   globalThis.fetch = origFetch;
 
   if (errors.length) {
     console.error('LLM 症状抽取校验失败：\n  ' + errors.join('\n  '));
     process.exit(1);
   }
-  console.log('LLM 症状抽取 19/19 通过（白名单/去重/最多8/JSON非法/超时重试/401不重试/截断/病名过滤/白名单一致）');
+  console.log('LLM 症状抽取 ' + total + '/' + total + ' 通过（白名单/去重/最多8/JSON非法/超时重试/401不重试/截断/病名过滤/白名单一致/nlu-diag）');
 })();
