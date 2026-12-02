@@ -789,6 +789,12 @@
   .agent-msg.bot .bubble{background:#f4faf9; border:1px solid #e0efec; border-bottom-left-radius:4px}
   .agent-msg.alert .bubble{background:#fff2ef; border:1px solid #f6c9c2; color:#a32e1f; font-weight:600}
   .agent-msg .who{font-size:var(--fs-1); color:#5d7b78; margin-bottom:2px}
+  .typing .bubble{display:flex; gap:4px; align-items:center; padding:var(--sp-3) var(--sp-4)}
+  .typing i{width:6px; height:6px; border-radius:50%; background:#9ec4bf; animation:tdot 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes tdot{0%,60%,100%{opacity:.35; transform:translateY(0)}30%{opacity:1; transform:translateY(-2px)}}
+  @media (prefers-reduced-motion: reduce){.typing i{animation:none; opacity:.6}}
   .agent-result{margin-top:6px; border-top:1px dashed #d9eeea; padding-top:var(--sp-3)}
   .agent-result .arow{font-size:var(--fs-3); margin:3px 0}
   .agent-result .arow b{color:#0b6f68}
@@ -7248,6 +7254,27 @@ function agentBuildPrompt(dict, extras){
     log.scrollTop = log.scrollHeight;
   }
 
+  var typingNode = null;
+  function addTyping(){
+    if (!log || typeof log.appendChild !== 'function' || typeof document.createElement !== 'function') return;
+    removeTyping();
+    var wrap = document.createElement('div');
+    wrap.className = 'agent-msg bot typing';
+    wrap.id = 'agentTyping';
+    wrap.innerHTML = '<div><div class="bubble"><i></i><i></i><i></i></div></div>';
+    log.appendChild(wrap);
+    typingNode = wrap;
+    scrollBottom();
+  }
+  function removeTyping(){
+    if (!typingNode) return;
+    try {
+      if (typingNode.parentNode && typingNode.parentNode.removeChild) typingNode.parentNode.removeChild(typingNode);
+      else if (log && Array.isArray(log.children)) { var i = log.children.indexOf(typingNode); if (i >= 0) log.children.splice(i, 1); }
+    } catch (e) {}
+    typingNode = null;
+  }
+
   function addMsg(kind, html, isHtml){
     var wrap = document.createElement('div');
     wrap.className = 'agent-msg ' + kind;
@@ -7378,10 +7405,12 @@ function agentBuildPrompt(dict, extras){
     try { r = parseSymptoms(text); } catch (e) { r = null; }
     var ids = agentPickIds((r && r.ids) || [], SYMPTOMS);
     if (!ids.length) {
-      addMsg('bot', '这句我没听出具体症状。可以换个说法，比如「咳嗽三天，有痰」，或者在下面直接勾选。' + (why ? '\n（' + why + '）' : ''));
+      removeTyping();
+      addMsg('bot', '这句我没太听清。换个说法试试？比如「右边太阳穴一跳一跳地痛」。' + (why ? '\n（' + why + '）' : ''));
       return;
     }
-    mergeIds(ids);
+    var addedF = mergeIds(ids);
+    if (addedF.length) addMsg('bot', '好，记下了：' + addedF.map(function(id){ return labelOf(id); }).join('、'));
     renderState();
     addResult(ids, why || '以上由本地词表识别，未调用模型。');
   }
@@ -7393,6 +7422,7 @@ function agentBuildPrompt(dict, extras){
     if (text.length > 300) text = text.slice(0, 300);
     if (input) input.value = '';
     addMsg('user', text);
+    removeTyping();
 
     if (agentEmergencyHit(text)) {
       addMsg('alert', '你描述的情况可能是急症：请立即拨打 120 或到最近医院急诊，不要等线上结果。');
@@ -7412,6 +7442,7 @@ function agentBuildPrompt(dict, extras){
     state.busy = true;
     sendBtn.disabled = true;
     sendBtn.textContent = '识别中…';
+    addTyping();
 
     try {
       var messages = [{ role: 'system', content: agentBuildPrompt(SYMPTOMS, { slots: state.slots, missing: agentMissingSlots(state.slots) }) }]
@@ -7425,6 +7456,7 @@ function agentBuildPrompt(dict, extras){
       });
       var data = null;
       try { data = await resp.json(); } catch (e) { data = null; }
+      removeTyping();
 
       if (!data || !data.ok) {
         localFallback(text, '模型暂不可用，已改用本地识别。');
@@ -7442,6 +7474,7 @@ function agentBuildPrompt(dict, extras){
 
       var ids = agentPickIds(parsed.symptoms, SYMPTOMS);
       var added = mergeIds(ids);
+      if (added.length) addMsg('bot', '好，记下了：' + added.map(function(id){ return labelOf(id); }).join('、'));
 
       /* v2 停止条件：已有 ≥2 个症状，或追问次数用完 → 直接出结果 */
       if (agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds)).length >= 2 || state.asks >= AGENT_ASK_LIMIT) {
@@ -7460,13 +7493,15 @@ function agentBuildPrompt(dict, extras){
       if (parsed.question) addMsg('bot', agentSafeQuestion(parsed.question, names));
 
       if (!added.length && !parsed.question) {
-        addMsg('bot', '没听出新的症状。可以再补充一句，或者直接在下面勾选。');
+        addMsg('bot', '这句没听出新东西。要不再补一句，或者直接勾选症状？');
         return;
       }
       if (added.length) addResult(added, '');
     } catch (e) {
+      removeTyping();
       localFallback(text, '网络异常，已改用本地识别。');
     } finally {
+      removeTyping();
       state.busy = false;
       sendBtn.disabled = false;
       sendBtn.textContent = '发送';
@@ -7494,7 +7529,7 @@ function agentBuildPrompt(dict, extras){
   }
 
   function greet(){
-    addMsg('bot', '你好，我是症状采集助手。用一句话说说哪里不舒服就行，我会帮你整理成症状，再由规则给出方向和分级。\n（不做诊断，也不建议用药）');
+    addMsg('bot', '我在。说说哪里不舒服，越具体越好。');
   }
 
   greet();
