@@ -1,13 +1,13 @@
 /*
  * 设计令牌守卫测试：node tools/test-visual-tokens.js
  *
- * 从 site/index.html 抽取 <style>，断言字号/间距已收敛到令牌：
+ * 从 site/index.html 与 site/chronic.html 抽取 <style>，断言字号/间距已收敛到令牌：
  * 1. font-size 不同取值 ≤ 7 种
  * 2. ≥80% 的 font-size 声明使用 var(--fs-*)
  * 3. padding 间距取值 ≤ 12 种（>32px 的布局尺寸按“布局维度”单独排除，不算间距档位）
  * 4. 不存在小于 11px 的 font-size
  * 5. 不存在 font-size 小数（如 12.3px）
- * 不通过打印明细。
+ * index.html 校验 1–5；chronic.html 校验字号三项（1、2、4）。不通过打印明细。
  */
 const fs = require('fs');
 const path = require('path');
@@ -76,6 +76,33 @@ if (Object.keys(padAtoms).length > 12) {
 detail.push('padding 间距取值 ' + Object.keys(padAtoms).length + ' 种：' + Object.keys(padAtoms).sort().join(', '));
 if (Object.keys(layoutDims).length) {
   detail.push('（已排除的 >32px 布局尺寸：' + Object.keys(layoutDims).sort().join(', ') + '）');
+}
+
+/* ---------- chronic.html：字号三项 ---------- */
+{
+  const chHtml = fs.readFileSync(path.join(__dirname, '..', 'site', 'chronic.html'), 'utf8');
+  const chm = chHtml.match(/<style>([\s\S]*?)<\/style>/);
+  if (!chm) {
+    errors.push('chronic.html 未找到 <style>');
+  } else {
+    const chCss = chm[1];
+    const decls = Array.from(chCss.matchAll(/font-size\s*:\s*([^;}]+)/g)).map(x => x[1].trim());
+    const nf = v => {
+      const t = v.replace(/!important/gi, '').trim();
+      if (/^var\(--fs-[1-7]\)$/.test(t)) return t;
+      const pm = t.match(/^(\d+(?:\.\d+)?)px$/);
+      return pm ? ('px:' + parseFloat(pm[1])) : t;
+    };
+    const set = {};
+    decls.forEach(v => { const k = nf(v); set[k] = (set[k] || 0) + 1; });
+    if (Object.keys(set).length > 7) errors.push('chronic.html font-size 取值超过 7 种：' + Object.keys(set).length + ' 种');
+    const vc = decls.filter(v => /var\(--fs-/.test(v)).length;
+    const ratio = decls.length ? vc / decls.length : 0;
+    if (ratio < 0.8) errors.push('chronic.html 使用 var(--fs-*) 占比仅 ' + (ratio * 100).toFixed(0) + '%（要求 ≥80%）');
+    const sm = decls.filter(v => { const pm = v.replace(/!important/gi, '').trim().match(/^(\d+(?:\.\d+)?)px$/); return pm && parseFloat(pm[1]) < 11; });
+    if (sm.length) errors.push('chronic.html 存在 <11px 的字号：' + sm.join(', '));
+    detail.push('chronic.html font-size 取值 ' + Object.keys(set).length + ' 种；var(--fs-*) 占比 ' + (ratio * 100).toFixed(0) + '%（' + vc + '/' + decls.length + '）');
+  }
 }
 
 if (errors.length) {
