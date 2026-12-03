@@ -5863,13 +5863,17 @@ function bindEvents(){
         const res = await fetch('/api/skin/analyze', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stage: 'analysis', image: 'data:image/jpeg;base64,AAAA', text: '连接测试' }),
+          body: JSON.stringify({
+            stage: 'analysis',
+            image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            text: '连通性测试，请按要求返回 JSON'
+          }),
           cache: 'no-store'
         });
         const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) skinAiMsg('连接成功', 'ok');
+        if (res.ok && data.ok) skinAiMsg('连接正常', 'ok');
         else if (res.status === 503) skinAiMsg('服务端未开启 AI（SKIN_AI_ENABLED）', 'err');
-        else skinAiMsg('连接失败：' + (data.error || res.status), 'err');
+        else skinAiMsg('连接失败：' + (data.error || res.status) + (data.reason ? '（' + data.reason + '）' : ''), 'err');
       } catch (e) {
         skinAiMsg('网络不可达', 'err');
       }
