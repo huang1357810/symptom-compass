@@ -667,8 +667,8 @@ async function handleSkinAnalyze(request, env) {
     features: skin.features,
     answers: skin.answers
   });
-  if (!result) return jsonNoStore({ ok: false, error: 'ai_unavailable' }, 502);
-  return jsonNoStore({ ok: true, result: result, promptVersion: SKIN_PROMPT_VERSION });
+  if (!result || !result.ok) return jsonNoStore({ ok: false, error: 'ai_unavailable', reason: (result && result.reason) || 'network' }, 502);
+  return jsonNoStore({ ok: true, result: result.result, promptVersion: SKIN_PROMPT_VERSION });
 }
 
 /* ---------------- 通用大模型代理 /api/chat（隐藏 Key、绕过 CORS） ---------------- */

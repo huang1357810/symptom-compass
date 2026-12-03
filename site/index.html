@@ -6266,8 +6266,8 @@ async function skinAiRequest(stage, payload){
     cache: 'no-store'
   });
   const data = await res.json().catch(function () { return {}; });
-  if (!res.ok || !data.ok || !data.result) return null;
-  return data.result;
+  if (!res.ok || !data.ok || !data.result) return { ok: false, reason: data.reason || null, status: res.status, error: data.error || null };
+  return { ok: true, result: data.result };
 }
 
 async function runSkinAi(stage, canvas, extra){
@@ -6305,13 +6305,16 @@ async function runSkinAi(stage, canvas, extra){
   };
   if (extra) Object.assign(payload, extra);
 
-  let result = null;
-  try { result = await skinAiRequest(stage, payload); } catch (e) { result = null; }
-  if (!result){
-    if (box) box.innerHTML = '<p class="ai-card ai-urgent">AI 分析暂不可用，以下为本机外观结论；如担心请直接就诊皮肤科。</p>';
+  let resp = null;
+  try { resp = await skinAiRequest(stage, payload); } catch (e) { resp = { ok: false, reason: 'network' }; }
+  if (!resp || !resp.ok){
+    const reason = (resp && resp.reason) || 'unknown';
+    try { console.warn('[skin-ai] analysis failed', { stage: stage, reason: reason, status: resp && resp.status, error: resp && resp.error }); } catch (e) {}
+    if (box) box.innerHTML = '<p class="ai-card ai-urgent">AI 分析暂不可用，以下为本机外观结论；如担心请直接就诊皮肤科。（原因：' + esc(reason) + '）</p>';
     renderSkinResult();
     return;
   }
+  const result = resp.result;
   skinAiState = { result: result, canvas: canvas };
   if (result.stage === 'questions' && result.questions && result.questions.length){
     renderSkinQuestions(result);

@@ -14,7 +14,8 @@ const origFetch = globalThis.fetch;
 (async () => {
   const skin = await import(pathToFileURL(path.join(ROOT, 'worker', 'skin-ai.mjs')).href);
   const errors = [];
-  const ok = (name, cond, detail) => { if (!cond) errors.push(name + (detail ? '：' + detail : '')); };
+  let total = 0;
+  const ok = (name, cond, detail) => { total++; if (!cond) errors.push(name + (detail ? '：' + detail : '')); };
 
   /* 1. questions 裁剪 */
   const q1 = skin.sanitizeSkinResult({
@@ -132,24 +133,31 @@ const origFetch = globalThis.fetch;
     }
   });
   let r = await skin.analyzeSkin(env, { stage: 'questions', image: 'data:image/jpeg;base64,AAAA', text: 'x' });
-  ok('正常 JSON 可解析', !!r && r.questions.length === 1, JSON.stringify(r && r.questions));
+  ok('正常 JSON 可解析', r.ok === true && r.result.questions.length === 1, JSON.stringify(r && r.result && r.result.questions));
 
   /* 10. 非 JSON → null */
   globalThis.fetch = async () => ({ ok: true, status: 200, async json() { return { choices: [{ message: { content: '抱歉，我无法判断' } }] }; } });
   r = await skin.analyzeSkin(env, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
-  ok('非 JSON 返回 null（回退本地）', r === null);
+  ok('非 JSON 返回 bad_json（回退本地）', r.ok === false && r.reason === 'bad_json', JSON.stringify(r));
 
   /* 11. 超时 → null（重试 1 次） */
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
   r = await skin.analyzeSkin(env, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
-  ok('超时返回 null', r === null);
+  ok('超时返回 timeout', r.ok === false && r.reason === 'timeout', JSON.stringify(r));
   ok('失败重试 1 次（共 2 次）', calls === 2, 'calls=' + calls);
 
-  /* 12. 无 key → null */
+  /* 12. 无 key → no_key */
   globalThis.fetch = async () => { throw new Error('should not call'); };
   r = await skin.analyzeSkin({}, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
-  ok('无 key 返回 null', r === null);
+  ok('无 key 返回 no_key', r.ok === false && r.reason === 'no_key', JSON.stringify(r));
+
+  /* 12c. 401 → http_401；reason 不含密钥/Authorization/data:image */
+  globalThis.fetch = async () => ({ ok: false, status: 401, async json() { return {}; } });
+  const r401 = await skin.analyzeSkin({ SKIN_AI_API_KEY: 'sk-SECRET-XYZ' }, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
+  ok('401 → reason http_401', r401.ok === false && r401.reason === 'http_401', JSON.stringify(r401));
+  const reasonStr = JSON.stringify(r401);
+  ok('reason 不含密钥/Authorization/data:image', reasonStr.indexOf('sk-SECRET-XYZ') === -1 && reasonStr.indexOf('Bearer') === -1 && reasonStr.indexOf('data:image') === -1, reasonStr);
 
   /* 12b. callVision 请求体含 max_tokens=2000；默认超时 20000ms */
   let capBody = null, capMs = null;
@@ -185,5 +193,5 @@ const origFetch = globalThis.fetch;
     console.error('皮肤 AI 自查校验失败：\n  ' + errors.join('\n  '));
     process.exit(1);
   }
-  console.log('皮肤 AI 自查 33/33 通过（结构化/升级/poor/药物过滤/风景照/两轮/回退/急救词/设置开关/压缩/前端约束）');
+  console.log('皮肤 AI 自查 ' + total + '/' + total + ' 通过（结构化/升级/poor/药物过滤/风景照/两轮/回退/急救词/设置开关/压缩/前端约束/max_tokens/超时/reason）');
 })();

@@ -177,16 +177,21 @@ function parseLoose(text) {
   try { return JSON.parse(s.slice(i, j + 1)); } catch (e) { return null; }
 }
 
+const SKIN_REASONS = ['http_400', 'http_401', 'http_403', 'http_404', 'timeout', 'network', 'no_key', 'bad_json'];
+function normSkinReason(err) { return SKIN_REASONS.indexOf(err) !== -1 ? err : 'network'; }
+
 export async function analyzeSkin(env, payload) {
   const p = payload || {};
   const image = String(p.image || '');
-  if (!image || image.length > 8 * 1024 * 1024) return null;
+  if (!image || image.length > 8 * 1024 * 1024) return { ok: false, reason: 'bad_json' };
 
   const r = await callVision(env, buildMessages(p.stage === 'questions' ? 'questions' : 'analysis', p));
-  if (!r.ok) return null;
+  if (!r.ok) return { ok: false, reason: normSkinReason(r.error) };
   const content = r.data && r.data.choices && r.data.choices[0] && r.data.choices[0].message
     ? r.data.choices[0].message.content : '';
   const obj = parseLoose(content);
-  if (!obj) return null;
-  return sanitizeSkinResult(obj);
+  if (!obj) return { ok: false, reason: 'bad_json' };
+  const result = sanitizeSkinResult(obj);
+  if (!result) return { ok: false, reason: 'bad_json' };
+  return { ok: true, result: result };
 }
