@@ -151,6 +151,16 @@ const origFetch = globalThis.fetch;
   r = await skin.analyzeSkin({}, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
   ok('无 key 返回 null', r === null);
 
+  /* 12b. callVision 请求体含 max_tokens=2000；默认超时 20000ms */
+  let capBody = null, capMs = null;
+  const origSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => { capMs = ms; return origSetTimeout(fn, ms); };
+  globalThis.fetch = async (u, opts) => { capBody = JSON.parse(opts.body); return { ok: true, status: 200, async json() { return { choices: [{ message: { content: '{"stage":"analysis","image_quality":{"level":"good"},"differential":[],"urgency":{"level":"routine"},"red_flags":[],"actions":[],"disclaimer":""}' } }] }; } }; };
+  await skin.analyzeSkin(env, { stage: 'analysis', image: 'data:image/jpeg;base64,AAAA' });
+  globalThis.setTimeout = origSetTimeout;
+  ok('callVision 请求体含 max_tokens=2000', capBody && capBody.max_tokens === 2000, JSON.stringify(capBody && capBody.max_tokens));
+  ok('默认超时为 20000ms', capMs === 20000, String(capMs));
+
   globalThis.fetch = origFetch;
 
   /* 13. 前端静态约束 */

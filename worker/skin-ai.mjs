@@ -38,7 +38,7 @@ const SYSTEM_PROMPT = [
   'ABCDE、破溃出血渗液久不愈合、伴发热寒战乏力体重下降夜间盗汗、紫癜瘀斑大片脱皮黏膜受累、面部或眼周肿胀呼吸困难喉咙发紧、单侧神经分布带状伴疼痛、新生儿/免疫抑制/糖尿病下肢溃疡。',
   '特征字段：morphology（斑疹/丘疹/斑块/结节/风团/水疱/大疱/脓疱/囊肿/糜烂/溃疡/鳞屑/结痂/皲裂/萎缩/硬化/毛细血管扩张）、color、border、surface、size_cm、count、distribution、appendages、abcde（仅色素性）、uncertain。看不清写 unknown。',
   '追问规则：只问 1~2 个，优先病程、瘙痒/疼痛、是否扩散、近期用药或接触史、是否反复；每题 3~5 个选项并允许自由补充；质量差先要求重拍。',
-  '鉴别规则：3~5 个方向按吻合度 高/中/低 排序；每条写支持证据与不支持证据；必须包含一条“最需要排除的方向”（即使吻合度低）；信息不足时写“信息不足，以下排序参考价值有限”；用常见中文名称或类别，不生造病名。',
+  '鉴别规则：固定输出 3 个方向，按吻合度 高/中/低 排序；每个方向的 support 与 against 各最多写 2 条；必须包含一条“最需要排除的方向”（即使吻合度低）；信息不足时写“信息不足，以下排序参考价值有限”；用常见中文名称或类别，不生造病名。',
   '就医指引：urgency 只能是 emergency / urgent / soon / routine；科室皮肤科，涉及黏膜、发热、多系统时补急诊；actions 3~5 条（含就诊前准备与给医生看什么）；red_flags 写本例需立刻就医的具体表现。',
   '输出 JSON 结构：{"stage":"questions|analysis","image_quality":{"level":"good|fair|poor","issues":[],"retake_tips":[]},"features":{...},"questions":[{"id":"q1","question":"","why":"","options":[],"allow_free_text":true}],"differential":[{"name":"","fit":"high|medium|low","support":[],"against":[],"must_rule_out":false}],"urgency":{"level":"soon","reason":""},"red_flags":[],"actions":[],"disclaimer":"' + SKIN_DISCLAIMER + '"}'
 ].join('\n');
@@ -141,7 +141,7 @@ export async function callVision(env, messages, timeoutMs) {
   if (!key) return { ok: false, error: 'no_key' };
   const base = String((env && env.SKIN_AI_BASE_URL) || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/+$/, '');
   const model = (env && env.SKIN_AI_MODEL) || 'qwen-vl-plus';
-  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 15000;
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 20000;
 
   async function once() {
     const ctrl = new AbortController();
@@ -150,7 +150,7 @@ export async function callVision(env, messages, timeoutMs) {
       const res = await fetch(base + '/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify({ model, messages, temperature: 0 }),
+        body: JSON.stringify({ model, messages, temperature: 0, max_tokens: 2000 }),
         signal: ctrl.signal
       });
       if (res.status === 401) return { ok: false, error: 'http_401' };
