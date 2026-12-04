@@ -1,13 +1,14 @@
 /*
  * 设计令牌守卫测试：node tools/test-visual-tokens.js
  *
- * 从 site/index.html 与 site/chronic.html 抽取 <style>，断言字号已收敛到令牌：
+ * 从 site/index.html 与 site/chronic.html 抽取 <style>，断言字号/间距已收敛到令牌：
  * 1. font-size 不同取值 ≤ 7 种
  * 2. ≥80% 的 font-size 声明使用 var(--fs-*)
  * 3. 不存在小于 11px 的 font-size
  * 4. 不存在 font-size 小数（如 12.3px）
- * index.html 校验 1、2、3、4；chronic.html 校验字号三项（1、2、3）。不通过打印明细。
- * 注：2026-12 首页视觉重塑（松间照）后，index 的 padding 间距不再受令牌档位约束。
+ * 5. index.html 的 padding 间距取值 ≤ 14 种
+ * index.html 校验 1–5；chronic.html 校验字号三项（1、2、3）。不通过打印明细。
+ * 注：2026-12 视觉重塑（松间照）后 padding 阈值由 12 放宽到 14，原因是新设计引入了 6px / 20px 两个档位。
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +54,30 @@ if (small.length) errors.push('存在 <11px 的 font-size：' + small.join(', ')
 const decimals = [];
 fsDecls.forEach(v => { if (/\d+\.\d+px/.test(v) && !/var\(/.test(v)) decimals.push(v); });
 if (decimals.length) errors.push('存在 font-size 小数：' + decimals.join(', '));
+
+/* ---------- padding 间距取值（阈值 14：2026-12 视觉重塑引入 6px / 20px 两档） ---------- */
+const padAtoms = {};
+const layoutDims = {};
+Array.from(css.matchAll(/padding(?:-[a-z]+)?\s*:\s*([^;}]+)/g)).forEach(mm => {
+  mm[1].trim().split(/\s+/).forEach(tok => {
+    if (/^-?\d+(?:\.\d+)?px$/.test(tok)) {
+      const n = parseFloat(tok);
+      if (n > 32) { layoutDims[tok] = (layoutDims[tok] || 0) + 1; return; } // 布局维度，排除
+      padAtoms['px:' + n] = (padAtoms['px:' + n] || 0) + 1;
+    } else if (/^var\(--sp-\d\)$/.test(tok)) {
+      padAtoms[tok] = (padAtoms[tok] || 0) + 1;
+    } else if (tok === '0') {
+      padAtoms['px:0'] = (padAtoms['px:0'] || 0) + 1;
+    }
+  });
+});
+if (Object.keys(padAtoms).length > 14) {
+  errors.push('padding 间距取值超过 14 种：' + Object.keys(padAtoms).length + ' 种 → ' + Object.keys(padAtoms).join(', '));
+}
+detail.push('padding 间距取值 ' + Object.keys(padAtoms).length + ' 种：' + Object.keys(padAtoms).sort().join(', '));
+if (Object.keys(layoutDims).length) {
+  detail.push('（已排除的 >32px 布局尺寸：' + Object.keys(layoutDims).sort().join(', ') + '）');
+}
 
 
 /* ---------- chronic.html：字号三项 ---------- */
