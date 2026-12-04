@@ -140,12 +140,13 @@ function A(cond, expected, actual) {
     A(s.tips.indexOf('模型暂不可用') !== -1 || s.log.indexOf('模型暂不可用') !== -1, '提示「模型暂不可用，已改用本地识别」', clip(s.tips || s.log));
   });
 
-  await run('7 「烧到 39 度」派生 high_fever 计入症状数', [() => resp(200, { ok: true, content: '{"symptoms":[],"question":""}' })], ['烧到 39 度'], s => {
-    A(s.state.indexOf('听到 1 个症状') !== -1, '状态行显示「听到 1 个症状」（高热已计入）', clip(s.state));
+  await run('7 「烧到 39 度」派生 high_fever 并标注来源', [() => resp(200, { ok: true, content: '{"symptoms":[],"question":""}' })], ['烧到 39 度'], s => {
+    A(s.state.indexOf('高热 ≥39℃') !== -1, '状态行含「高热 ≥39℃」', clip(s.state));
+    A(s.state.indexOf('（体温）') !== -1, '状态行标注来源「（体温）」', clip(s.state));
   });
 
   await run('8 改口「其实没发烧」撤回 high_fever', [() => resp(200, { ok: true, content: '{"symptoms":[],"question":""}' })], ['烧到 39 度', '其实没发烧'], s => {
-    A(s.state.indexOf('还没听到具体症状') !== -1, '改口后状态行回到「还没听到具体症状」', clip(s.state));
+    A(s.state.indexOf('高热 ≥39℃') === -1, '改口后状态行不再含「高热 ≥39℃」', clip(s.state));
   });
 
   await run('9 连续 ask 最多追问 2 次', [
@@ -162,6 +163,14 @@ function A(cond, expected, actual) {
     A(s.calls === 1, 'fetch 调用 1 次', s.calls + ' 次');
     A(s.log.indexOf('可能方向') !== -1, '直接给出「可能方向」结果', clip(s.log));
     A(s.log.indexOf('主要不舒服的位置在哪里') === -1, '满 2 个症状不追问位置', clip(s.log));
+  });
+
+  await run('11 连续两轮报同一症状，第二轮不再说「记下了」', [
+    () => resp(200, { ok: true, content: '{"symptoms":["sore_throat"],"question":""}' }),
+    () => resp(200, { ok: true, content: '{"symptoms":["sore_throat"],"question":""}' })
+  ], ['嗓子疼三天', '嗓子还是疼'], s => {
+    const cnt = (s.log.match(/好，记下了/g) || []).length;
+    A(cnt === 1, '「好，记下了」只出现 1 次（第二轮不重复）', cnt + ' 次');
   });
 
   globalThis.fetch = ORIGIN;

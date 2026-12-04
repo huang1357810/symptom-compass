@@ -799,6 +799,8 @@
   .agent-ava::before,.agent-ava::after{content:""; position:absolute; background:#fff; border-radius:1px}
   .agent-ava::before{left:11px; top:6px; width:2px; height:12px}
   .agent-ava::after{top:11px; left:6px; width:12px; height:2px}
+  .alert-who{color:#a32e1f; font-weight:700}
+  .agent-confirm{font-size:var(--fs-3); color:#3d6b63; margin:2px 0 6px}
   .agent-msg{animation:afade .18s ease-out}
   @keyframes afade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
   @media (prefers-reduced-motion: reduce){.agent-msg{animation:none}}
@@ -7250,12 +7252,18 @@ function agentBuildPrompt(dict, extras){
     var text;
     if (!effective.length) {
       text = '还没听到具体症状';
-    } else if (effective.length >= 2 || left === 0) {
-      text = '信息够了，这就给你看可能的方向';
-    } else if (missing.length) {
-      text = '听到 ' + effective.length + ' 个症状。再说说 ' + missing.slice(0, 2).join('、') + '，就能看结果。';
     } else {
-      text = '信息够了，这就给你看可能的方向';
+      var labels = effective.map(function (id) {
+        var fromSlot = state.slotIds.has(id) && !state.ids.has(id);
+        return labelOf(id) + (fromSlot ? '（体温）' : '');
+      });
+      var nameStr = labels.slice(0, 3).join('、');
+      if (labels.length > 3) nameStr += '等 ' + labels.length + ' 项';
+      if (effective.length >= 2 || left === 0 || !missing.length) {
+        text = '听到：' + nameStr + ' · 信息够了，给你看方向';
+      } else {
+        text = '听到：' + nameStr + ' · 再说说' + missing.slice(0, 2).join('、') + '，就能看结果。';
+      }
     }
     el.innerHTML = esc(text);
   }
@@ -7294,7 +7302,10 @@ function agentBuildPrompt(dict, extras){
   function addMsg(kind, html, isHtml){
     var wrap = document.createElement('div');
     wrap.className = 'agent-msg ' + kind;
-    var head = kind === 'user' ? '<div class="who">我</div>' : '<span class="agent-ava" aria-hidden="true"></span>';
+    var head;
+    if (kind === 'user') head = '<div class="who">我</div>';
+    else if (kind === 'alert') head = '<div class="who alert-who">注意</div>';
+    else head = '<span class="agent-ava" aria-hidden="true"></span>';
     wrap.innerHTML = '<div>' + head + '<div class="bubble">' + (isHtml ? html : esc(html)) + '</div></div>';
     log.appendChild(wrap);
     scrollBottom();
@@ -7314,7 +7325,8 @@ function agentBuildPrompt(dict, extras){
     return (SYMPTOMS[id] && SYMPTOMS[id].label) || id;
   }
 
-  function addResult(ids, source){
+  function addResult(ids, source, opts){
+    opts = opts || {};
     var c = ctx();
     var effective = agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds));
     var results = [];
@@ -7324,6 +7336,10 @@ function agentBuildPrompt(dict, extras){
     var degraded = results.length > 0 && results[0].degraded === true;
 
     var html = '';
+    var confirmIds = (opts.added && opts.added.length) ? opts.added : ids;
+    if (opts.confirmed && confirmIds.length) {
+      html += '<div class="agent-confirm">好，记下了：' + confirmIds.map(function (id) { return esc(labelOf(id)); }).join('、') + '</div>';
+    }
     if (ids.length) {
       html += '<div class="agent-tags">' + ids.map(function (id) {
         return '<span class="agent-tag">' + esc(labelOf(id)) + '</span>';
@@ -7426,9 +7442,8 @@ function agentBuildPrompt(dict, extras){
       return;
     }
     var addedF = mergeIds(ids);
-    if (addedF.length) addMsg('bot', '好，记下了：' + addedF.map(function(id){ return labelOf(id); }).join('、'));
     renderState();
-    addResult(ids, why || '以上由本地词表识别，未调用模型。');
+    addResult(ids, why || '以上由本地词表识别，未调用模型。', { confirmed: addedF.length > 0, added: addedF });
   }
 
   async function send(override){
@@ -7490,19 +7505,18 @@ function agentBuildPrompt(dict, extras){
 
       var ids = agentPickIds(parsed.symptoms, SYMPTOMS);
       var added = mergeIds(ids);
-      if (added.length) addMsg('bot', '好，记下了：' + added.map(function(id){ return labelOf(id); }).join('、'));
 
       /* v2 停止条件：已有 ≥2 个症状，或追问次数用完 → 直接出结果 */
       if (agentEffectiveIds(Array.from(state.ids), Array.from(state.slotIds)).length >= 2 || state.asks >= AGENT_ASK_LIMIT) {
         renderState();
-        addResult(added, '');
+        addResult(added, '', { confirmed: added.length > 0 });
         return;
       }
 
       var names = agentNames();
       var ask = parsed.ask ? { slot: parsed.ask.slot, question: agentSafeQuestion(parsed.ask.question, names) } : null;
       if (ask && askNext(ask)) {
-        if (added.length) addResult(added, '');
+        if (added.length) addResult(added, '', { confirmed: true });
         return;
       }
 
@@ -7512,7 +7526,7 @@ function agentBuildPrompt(dict, extras){
         addMsg('bot', '这句没听出新东西。要不再补一句，或者直接勾选症状？');
         return;
       }
-      if (added.length) addResult(added, '');
+      if (added.length) addResult(added, '', { confirmed: true });
     } catch (e) {
       removeTyping();
       localFallback(text, '网络异常，已改用本地识别。');
