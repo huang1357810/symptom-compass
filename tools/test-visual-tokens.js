@@ -1,13 +1,13 @@
 /*
  * 设计令牌守卫测试：node tools/test-visual-tokens.js
  *
- * 从 site/index.html 与 site/chronic.html 抽取 <style>，断言字号/间距已收敛到令牌：
+ * 从 site/index.html 与 site/chronic.html 抽取 <style>，断言字号已收敛到令牌：
  * 1. font-size 不同取值 ≤ 7 种
  * 2. ≥80% 的 font-size 声明使用 var(--fs-*)
- * 3. padding 间距取值 ≤ 12 种（>32px 的布局尺寸按“布局维度”单独排除，不算间距档位）
- * 4. 不存在小于 11px 的 font-size
- * 5. 不存在 font-size 小数（如 12.3px）
- * index.html 校验 1–5；chronic.html 校验字号三项（1、2、4）。不通过打印明细。
+ * 3. 不存在小于 11px 的 font-size
+ * 4. 不存在 font-size 小数（如 12.3px）
+ * index.html 校验 1、2、3、4；chronic.html 校验字号三项（1、2、3）。不通过打印明细。
+ * 注：2026-12 首页视觉重塑（松间照）后，index 的 padding 间距不再受令牌档位约束。
  */
 const fs = require('fs');
 const path = require('path');
@@ -54,29 +54,6 @@ const decimals = [];
 fsDecls.forEach(v => { if (/\d+\.\d+px/.test(v) && !/var\(/.test(v)) decimals.push(v); });
 if (decimals.length) errors.push('存在 font-size 小数：' + decimals.join(', '));
 
-/* ---------- 3: padding 间距取值 ---------- */
-const padAtoms = {};
-const layoutDims = {};
-Array.from(css.matchAll(/padding(?:-[a-z]+)?\s*:\s*([^;}]+)/g)).forEach(mm => {
-  mm[1].trim().split(/\s+/).forEach(tok => {
-    if (/^-?\d+(?:\.\d+)?px$/.test(tok)) {
-      const n = parseFloat(tok);
-      if (n > 32) { layoutDims[tok] = (layoutDims[tok] || 0) + 1; return; } // 布局维度，排除
-      padAtoms['px:' + n] = (padAtoms['px:' + n] || 0) + 1;
-    } else if (/^var\(--sp-\d\)$/.test(tok)) {
-      padAtoms[tok] = (padAtoms[tok] || 0) + 1;
-    } else if (tok === '0') {
-      padAtoms['px:0'] = (padAtoms['px:0'] || 0) + 1;
-    }
-  });
-});
-if (Object.keys(padAtoms).length > 12) {
-  errors.push('padding 间距取值超过 12 种：' + Object.keys(padAtoms).length + ' 种 → ' + Object.keys(padAtoms).join(', '));
-}
-detail.push('padding 间距取值 ' + Object.keys(padAtoms).length + ' 种：' + Object.keys(padAtoms).sort().join(', '));
-if (Object.keys(layoutDims).length) {
-  detail.push('（已排除的 >32px 布局尺寸：' + Object.keys(layoutDims).sort().join(', ') + '）');
-}
 
 /* ---------- chronic.html：字号三项 ---------- */
 {
