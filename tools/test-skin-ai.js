@@ -188,10 +188,8 @@ const origFetch = globalThis.fetch;
   ok('压缩最长边 1280', html.indexOf('const max = 1280') !== -1);
   ok('JPEG 质量 0.72', html.indexOf("toDataURL('image/jpeg', 0.72)") !== -1);
   ok('质量检查提示', html.indexOf('照片太小，请靠近一点重拍') !== -1);
-  ok('测试连接改用 1×1 PNG', html.indexOf('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==') !== -1);
-  ok('测试连接不再用假图 AAAA', html.indexOf("image: 'data:image/jpeg;base64,AAAA', text: '连接测试'") === -1);
-  ok('测试连接成功文案为「连接正常」', html.indexOf('连接正常') !== -1);
-  ok('测试连接失败带 reason', html.indexOf('连接失败：') !== -1 && html.indexOf('data.reason') !== -1);
+  ok('设置区不再含「测试连接」按钮', html.indexOf('id="skinAiTest"') === -1);
+  ok('仍含「开启 AI 识图」勾选框', html.indexOf('id="skinAiEnabled"') !== -1 && html.indexOf('开启 AI 识图') !== -1);
 
   if (errors.length) {
     console.error('皮肤 AI 自查校验失败：\n  ' + errors.join('\n  '));
