@@ -35,7 +35,7 @@ const origFetch = globalThis.fetch;
   });
   ok('questions 最多保留 2 个', q1.questions.length === 2, q1.questions.length);
   ok('选项最多 5 个', q1.questions[0].options.length === 5, q1.questions[0].options.length);
-  ok('免责声明固定', q1.disclaimer === skin.SKIN_DISCLAIMER, q1.disclaimer);
+  ok('不再输出免责字段', q1.disclaimer === undefined && skin.SKIN_DISCLAIMER === undefined, String(q1.disclaimer));
 
   /* 2. analysis 裁剪与归一 */
   const q2 = skin.sanitizeSkinResult({
@@ -175,13 +175,14 @@ const origFetch = globalThis.fetch;
   const html = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8');
   ok('前端有免责勾选', html.indexOf('id="skinConsent"') !== -1);
   ok('前端有允许 AI 勾选', html.indexOf('id="skinAllowAi"') !== -1);
-  ok('未勾选不能上传的提示', html.indexOf('请先勾选「照片仅用于本次自查，不构成诊断」再上传') !== -1);
+  ok('未勾选不能上传的提示', html.indexOf('请先勾选同意再上传') !== -1);
   ok('AI 失败兜底文案', html.indexOf('AI 分析暂不可用') !== -1);
   ok('请求带 prompt 版本', html.indexOf("const SKIN_AI_VERSION = 'skin-v1'") !== -1 || html.indexOf('skin-v1') !== -1);
   const iRed = html.indexOf('result.red_flags');
   const iDiff = html.indexOf('result.differential');
   const iDisc = html.indexOf('result.disclaimer');
-  ok('结果顺序：危险信号 → 方向 → 免责', iRed > 0 && iRed < iDiff && iDiff < iDisc, iRed + ',' + iDiff + ',' + iDisc);
+  ok('结果顺序：危险信号 → 方向', iRed > 0 && iRed < iDiff, iRed + ',' + iDiff);
+  ok('结果区不再渲染免责字段', iDisc === -1, String(iDisc));
   ok('前端有 AI 识图设置开关', html.indexOf('id="skinAiEnabled"') !== -1);
   ok('前端有急救词前置', html.indexOf('SKIN_EMERGENCY_RE') !== -1);
   ok('前端有 AI 设置存储键', html.indexOf('mingbian.skin.ai.v1') !== -1);
