@@ -7109,6 +7109,38 @@ function renderUrgent(triage, flags){
 if (typeof document !== 'undefined'){
   document.addEventListener('DOMContentLoaded', init);
 }
+
+/* ---- 极简 hash 路由：只做滚动 / 展开 / 聚焦，不改任何业务逻辑；找不到目标静默忽略 ---- */
+function applyHashRoute(){
+  try {
+    var h = (typeof location !== 'undefined' && location.hash ? location.hash : '').replace(/^#/, '');
+    if (!h) return;
+    if (h === '/triage') {
+      var c = document.getElementById('agentCard');
+      if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var inp = document.getElementById('agentInput');
+      if (inp) { try { inp.focus(); } catch (e) {} }
+    } else if (h === '/medask' || h === '/medquery') {
+      var t = document.getElementById(h === '/medask' ? 'medAskCard' : 'medQueryCard');
+      if (t) {
+        var d = t.closest ? t.closest('details') : null;
+        if (d) d.open = true;
+        setTimeout(function(){ try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
+      }
+    } else if (h === '/skin') {
+      var intake = document.getElementById('intake');
+      var d2 = intake && intake.closest ? intake.closest('details') : null;
+      if (d2) d2.open = true;
+      var sp = document.getElementById('skinPhoto') || document.getElementById('skinPick');
+      if (sp) setTimeout(function(){ try { sp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
+    } else if (h === '/profile') {
+      if (typeof openProfile === 'function') openProfile();
+    }
+  } catch (e) {}
+}
+if (typeof document !== 'undefined'){
+  document.addEventListener('DOMContentLoaded', applyHashRoute);
+}
 if (typeof module !== 'undefined' && module.exports){
   module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml, medAskRequest, medAskHtml, MED_ASK_SYSTEM };
 }
