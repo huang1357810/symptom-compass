@@ -931,7 +931,7 @@
   /* ===== 视图切换 / 门厅（只做显隐与容器） ===== */
   .view{display:none}
   .view.on{display:block}
-  .vbar{height:44px;display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-3);color:var(--teal-ink);margin:0 0 var(--sp-3)}
+  .vbar{position:sticky;top:0;z-index:5;background:var(--bg);height:44px;display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-3);color:var(--teal-ink);margin:0 0 var(--sp-3)}
   .vback{border:none;background:transparent;color:var(--teal-ink);font:inherit;font-size:var(--fs-3);cursor:pointer;padding:4px}
   .vttl{font-weight:600}
   .home-chat{padding:16px 0 8px}
@@ -1010,7 +1010,7 @@
         <span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(45 12 12)"/><path d="M8.5 8.5 15.5 15.5"/></svg></span>
         <span class="ht">用药自查</span><span class="hd">填 1–3 种药，检查常见相互作用</span>
       </button>
-      <button type="button" class="home-card" data-view="view-triage" data-act="skin">
+      <button type="button" class="home-card" data-view="view-skin">
         <span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.2"/></svg></span>
         <span class="ht">皮肤拍照</span><span class="hd">记录外观特征，给护理与就医提示</span>
       </button>
@@ -1294,33 +1294,6 @@
       </div>
     </div>
 
-    <div class="skin-photo" id="skinPhoto">
-      <div class="sp-head">
-        <b>皮肤表现拍照</b>
-        <span>可选 · 默认只在本机分析</span>
-      </div>
-      <p class="sp-note">不做诊断、不识别病名，只记录照片里的外观特征，并给出护理与就医提示。默认不上传、不保存。</p>
-      <label class="sp-consent"><input type="checkbox" id="skinConsent"> 我理解：照片仅用于本次自查，不构成诊断；<b>未勾选不能上传</b>。</label>
-      <label class="sp-consent"><input type="checkbox" id="skinAllowAi"> 允许把照片发送给 AI 视觉模型做外观分析（可选；不勾选只在本机分析）</label>
-      <details class="sp-settings" id="skinAiSettings">
-        <summary>AI 识图设置（可选）</summary>
-        <div class="sp-set-body">
-          <label class="sp-consent"><input type="checkbox" id="skinAiEnabled"> 开启 AI 识图（默认关闭；关闭时拍照只在本机分析，不发任何请求）</label>
-          <p class="hint">密钥存在服务器上，你这边看不到；照片只有你勾了同意才会发出去。</p>
-
-          <p class="ac-msg" id="skinAiMsg"></p>
-        </div>
-      </details>
-      <input id="skinFile" type="file" accept="image/*" capture="environment" hidden>
-      <div class="sp-row">
-        <button type="button" class="btn ghost" id="skinPick">拍照 / 选择照片</button>
-        <button type="button" class="btn ghost hidden" id="skinClear">移除照片</button>
-      </div>
-      <div class="sp-preview hidden" id="skinPreview"></div>
-      <div class="sp-result hidden" id="skinResult"></div>
-      <div class="sp-questions hidden" id="skinQuestions"></div>
-      <div class="sp-ai hidden" id="skinAiResult"></div>
-    </div>
 
         </section>
       </div>
@@ -1395,7 +1368,7 @@
     <div id="analysisFour"></div>
     <div id="safetyBox"></div>
     <div class="selrow" id="selrow"></div>
-    <div class="report-skin hidden" id="skinSummary"></div>
+
     <p class="share-hint hidden" id="shareHint">地址栏的链接已包含这次选择，可以直接发给家人或医生。</p>
 
     <div id="list"></div>
@@ -1463,6 +1436,38 @@
     </div>
   </section>
   </div><!-- /view-triage -->
+
+  <div class="view" id="view-skin">
+    <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">皮肤拍照</span></div>
+    <div class="skin-photo" id="skinPhoto">
+      <div class="sp-head">
+        <b>皮肤表现拍照</b>
+        <span>可选 · 默认只在本机分析</span>
+      </div>
+      <p class="sp-note">不做诊断、不识别病名，只记录照片里的外观特征，并给出护理与就医提示。默认不上传、不保存。</p>
+      <label class="sp-consent"><input type="checkbox" id="skinConsent"> 我理解：照片仅用于本次自查，不构成诊断；<b>未勾选不能上传</b>。</label>
+      <label class="sp-consent"><input type="checkbox" id="skinAllowAi"> 允许把照片发送给 AI 视觉模型做外观分析（可选；不勾选只在本机分析）</label>
+      <details class="sp-settings" id="skinAiSettings">
+        <summary>AI 识图设置（可选）</summary>
+        <div class="sp-set-body">
+          <label class="sp-consent"><input type="checkbox" id="skinAiEnabled"> 开启 AI 识图（默认关闭；关闭时拍照只在本机分析，不发任何请求）</label>
+          <p class="hint">密钥存在服务器上，你这边看不到；照片只有你勾了同意才会发出去。</p>
+
+          <p class="ac-msg" id="skinAiMsg"></p>
+        </div>
+      </details>
+      <input id="skinFile" type="file" accept="image/*" capture="environment" hidden>
+      <div class="sp-row">
+        <button type="button" class="btn ghost" id="skinPick">拍照 / 选择照片</button>
+        <button type="button" class="btn ghost hidden" id="skinClear">移除照片</button>
+      </div>
+      <div class="sp-preview hidden" id="skinPreview"></div>
+      <div class="sp-result hidden" id="skinResult"></div>
+      <div class="sp-questions hidden" id="skinQuestions"></div>
+      <div class="sp-ai hidden" id="skinAiResult"></div>
+    </div>
+    <div class="report-skin hidden" id="skinSummary"></div>
+  </div>
 
   <div class="view" id="view-med">
     <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">用药</span></div>
@@ -7183,11 +7188,12 @@ if (typeof document !== 'undefined'){
 }
 
 /* ---- 视图切换（纯显隐） + history 集成（浏览器返回键可回门厅） ---- */
-var VIEW_SHORT = { 'view-home': 'home', 'view-triage': 'triage', 'view-med': 'med', 'view-profile': 'profile' };
+var VIEW_SHORT = { 'view-home': 'home', 'view-triage': 'triage', 'view-med': 'med', 'view-skin': 'skin', 'view-profile': 'profile' };
 function viewFromHash(){
   var raw = (typeof location !== 'undefined' && location.hash ? location.hash : '').replace(/^#\/?/, '');
   if (raw === 'triage') return 'view-triage';
   if (raw === 'med') return 'view-med';
+  if (raw === 'skin') return 'view-skin';
   if (raw === 'profile') return 'view-profile';
   if (raw === 'home') return 'view-home';
   return '';
@@ -7203,6 +7209,7 @@ function showView(id, opts){
     if (opts && opts.push && typeof history !== 'undefined' && history.pushState) {
       var s = VIEW_SHORT[id];
       if (s) { try { history.pushState({ view: id }, '', '#/' + s); } catch (e) {} }
+
     }
   } catch (e) {}
 }
@@ -7217,13 +7224,7 @@ function initViews(){
           showView(c.getAttribute('data-view'), { push: true });
           var f = c.getAttribute('data-focus');
           if (f) { var fe = document.getElementById(f); if (fe && fe.focus) { try { fe.focus(); } catch (e) {} } }
-          if (c.getAttribute('data-act') === 'skin') {
-            var intake = document.getElementById('intake');
-            var d = intake && intake.closest ? intake.closest('details') : null;
-            if (d) d.open = true;
-            var sp = document.getElementById('skinPhoto') || document.getElementById('skinPick');
-            if (sp) setTimeout(function(){ try { sp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
-          }
+
         });
       })(cards[i]);
     }
@@ -7247,8 +7248,9 @@ function applyHashRoute(){
     var h = (typeof location !== 'undefined' && location.hash ? location.hash : '').replace(/^#/, '');
     if (!h || h.charAt(0) !== '/') return;
     var vid = '';
-    if (h === '/triage' || h === '/skin') vid = 'view-triage';
+    if (h === '/triage') vid = 'view-triage';
     else if (h === '/medask' || h === '/medquery') vid = 'view-med';
+    else if (h === '/skin') vid = 'view-skin';
     else if (h === '/profile') vid = 'view-profile';
     if (!vid) return;
     showView(vid, { push: false });
@@ -7265,12 +7267,7 @@ function applyHashRoute(){
         if (d) d.open = true;
         setTimeout(function(){ try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
       }
-    } else if (h === '/skin') {
-      var intake = document.getElementById('intake');
-      var d2 = intake && intake.closest ? intake.closest('details') : null;
-      if (d2) d2.open = true;
-      var sp = document.getElementById('skinPhoto') || document.getElementById('skinPick');
-      if (sp) setTimeout(function(){ try { sp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
+
     }
   } catch (e) {}
 }
