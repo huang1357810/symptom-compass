@@ -957,10 +957,48 @@
   .home-skip{display:block;width:100%;border:none;background:transparent;cursor:pointer;font:inherit;text-align:center;margin:var(--sp-4) 0 var(--sp-3);font-size:var(--fs-3);color:var(--teal-ink)}
   .home-foot{text-align:center;font-size:var(--fs-2);color:var(--muted-2);margin-top:var(--sp-4)}
   @media (prefers-reduced-motion: reduce){ .hmsg{animation:none} }
+  /* ===== 前置使用须知 ===== */
+  .gate{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+  .gate-card{width:100%;max-width:560px;background:var(--paper);border-radius:var(--r-3);padding:var(--sp-5);box-shadow:var(--sh-3);display:flex;flex-direction:column;max-height:92vh}
+  .gate-body{overflow:auto;margin:var(--sp-4) 0;font-size:var(--fs-3);line-height:1.75;color:var(--ink-2)}
+  .gate-body h3{font-size:var(--fs-4);color:var(--ink);margin:var(--sp-4) 0 var(--sp-2)}
+  .gate-body h3:first-child{margin-top:0}
+  .gate-body p{margin:0 0 var(--sp-2)}
+  .gate-tip{font-size:var(--fs-2);color:var(--muted-2);text-align:center;margin:0 0 var(--sp-2)}
+  .gate.hidden{display:none}
+  @media (max-width:480px){ .gate-body{max-height:58vh} }
   /* ?debug=1 调试块，普通用户不可见 */
 </style>
 </head>
 <body>
+
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <h1 id="gateTitle">使用前请先读一遍</h1>
+    <div class="gate-body" id="gateBody">
+      <h3>这是什么</h3>
+      <p>一个帮你把症状理一理、看看可能方向、判断该不该去医院的健康科普工具。它给的是「可能的方向」和一个紧迫程度，不是诊断结论。</p>
+      <h3>它做不到什么</h3>
+      <p>不能诊断疾病，不能开处方，不能替代医生面诊。全部内容仅用于健康教育与就医参考。</p>
+      <h3>紧急情况</h3>
+      <p>出现胸痛、呼吸困难、意识不清、抽搐、大出血、一侧肢体无力、说话不清等情况，请立即拨打 120 或前往急诊，不要等这里的分析结果。</p>
+      <h3>你的数据在哪里</h3>
+      <p>症状、档案、时间轴、照片都只保存在你当前这台设备的浏览器里，不会上传服务器。<br>两个例外：<br>· 使用对话自查时，你输入的文字会发送给模型服务用于识别症状<br>· 使用 AI 识图时，照片经你勾选同意后才会发送给视觉模型<br>两者都不包含姓名、手机号等身份信息，也不保存到服务器。</p>
+      <h3>AI 在做什么</h3>
+      <p>大模型只负责把你说的话转成症状、把照片转成外观描述；判断由本地规则完成。模型可能理解错，规则也可能不全面，结果仅供你参考。</p>
+      <h3>用药信息</h3>
+      <p>只给常见通用名和一般性注意事项，不给剂量，不给处方。具体用药以药品说明书和医生、药师的意见为准。</p>
+      <h3>内容来源</h3>
+      <p>依据公开教材与诊疗指南整理，仍在逐条复核中（部分标注「待执业医师复核」）。发现错误欢迎在页面底部反馈。</p>
+      <h3>以下情况请优先就医</h3>
+      <p>未成年人、孕妇、哺乳期、老年人、有严重基础病或免疫功能低下者，请先看医生，不要仅依赖本工具。</p>
+    </div>
+    <div class="gate-foot">
+      <p class="gate-tip">请滚动到底部</p>
+      <button type="button" class="btn primary" id="gateOk" disabled>我已知晓，开始使用</button>
+    </div>
+  </div>
+</div>
 
 <header class="hero">
   <div class="brand">
@@ -1563,6 +1601,7 @@
         <button class="btn ghost" id="notifyBtn" type="button">开启浏览器通知</button>
         <button class="btn ghost" id="clearProfile" type="button">清除全部记录</button>
         <button class="btn ghost" id="clearTimeline" type="button">清空我的时间轴</button>
+        <button class="btn ghost" id="reopenGate" type="button">重新查看使用须知</button>
       </div>
 
       <!-- 匿名账号（可选）：不收集手机号、邮箱、真实姓名 -->
@@ -7285,9 +7324,41 @@ function onPopState(ev){
     showView(v, { push: false });
   } catch (e) {}
 }
+/* ---- 前置使用须知：滚动到底才能确认；确认后写入 localStorage ---- */
+function initGate(){
+  try {
+    var gate = document.getElementById('gate');
+    if (!gate) return;
+    var body = document.getElementById('gateBody');
+    var ok = document.getElementById('gateOk');
+    var tip = gate.querySelector('.gate-tip');
+    var ack = false;
+    try { ack = localStorage.getItem('mingbian.gate.v1') === '1'; } catch (e) {}
+    function unlock(){ if (ok) ok.disabled = false; if (tip) tip.textContent = '已读完，可以开始了'; }
+    function onScroll(){ if (!body || !ok || !ok.disabled) return; try { if (body.scrollTop + body.clientHeight >= body.scrollHeight - 8) unlock(); } catch (e) {} }
+    if (body) body.addEventListener('scroll', onScroll);
+    if (ack) { gate.classList.add('hidden'); }
+    setTimeout(onScroll, 0);
+    if (ok) ok.addEventListener('click', function () {
+      try { localStorage.setItem('mingbian.gate.v1', '1'); } catch (e) {}
+      gate.classList.add('hidden');
+    });
+    var re = document.getElementById('reopenGate');
+    if (re) re.addEventListener('click', function () {
+      try { localStorage.removeItem('mingbian.gate.v1'); } catch (e) {}
+      if (ok) ok.disabled = true;
+      if (tip) tip.textContent = '请滚动到底部';
+      if (body) { try { body.scrollTop = 0; } catch (e) {} }
+      gate.classList.remove('hidden');
+      setTimeout(onScroll, 0);
+    });
+  } catch (e) {}
+}
+
 if (typeof document !== 'undefined'){
   document.addEventListener('DOMContentLoaded', initViews);
   document.addEventListener('DOMContentLoaded', applyHashRoute);
+  document.addEventListener('DOMContentLoaded', initGate);
 }
 if (typeof window !== 'undefined' && window.addEventListener){
   window.addEventListener('popstate', onPopState);
