@@ -6,7 +6,7 @@
  * 模型：OpenAI 兼容多模态（默认 qwen-vl-plus）；变量 SKIN_AI_API_KEY / SKIN_AI_BASE_URL / SKIN_AI_MODEL。
  */
 export const SKIN_PROMPT_VERSION = 'skin-v1';
-export const SKIN_DISCLAIMER = '以上为健康科普与就医参考，不构成诊断，具体以皮肤科医生面诊为准。';
+
 
 const URGENCY = ['emergency', 'urgent', 'soon', 'routine'];
 const QUALITY = ['good', 'fair', 'poor'];
@@ -40,7 +40,7 @@ const SYSTEM_PROMPT = [
   '追问规则：只问 1~2 个，优先病程、瘙痒/疼痛、是否扩散、近期用药或接触史、是否反复；每题 3~5 个选项并允许自由补充；质量差先要求重拍。',
   '鉴别规则：固定输出 3 个方向，按吻合度 高/中/低 排序；每个方向的 support 与 against 各最多写 2 条；必须包含一条“最需要排除的方向”（即使吻合度低）；信息不足时写“信息不足，以下排序参考价值有限”；用常见中文名称或类别，不生造病名。',
   '就医指引：urgency 只能是 emergency / urgent / soon / routine；科室皮肤科，涉及黏膜、发热、多系统时补急诊；actions 3~5 条（含就诊前准备与给医生看什么）；red_flags 写本例需立刻就医的具体表现。',
-  '输出 JSON 结构：{"stage":"questions|analysis","image_quality":{"level":"good|fair|poor","issues":[],"retake_tips":[]},"features":{...},"questions":[{"id":"q1","question":"","why":"","options":[],"allow_free_text":true}],"differential":[{"name":"","fit":"high|medium|low","support":[],"against":[],"must_rule_out":false}],"urgency":{"level":"soon","reason":""},"red_flags":[],"actions":[],"disclaimer":"' + SKIN_DISCLAIMER + '"}'
+  '输出 JSON 结构：{"stage":"questions|analysis","image_quality":{"level":"good|fair|poor","issues":[],"retake_tips":[]},"features":{...},"questions":[{"id":"q1","question":"","why":"","options":[],"allow_free_text":true}],"differential":[{"name":"","fit":"high|medium|low","support":[],"against":[],"must_rule_out":false}],"urgency":{"level":"soon","reason":""},"red_flags":[],"actions":[]}'
 ].join('\n');
 
 export function buildMessages(stage, payload) {
@@ -131,8 +131,7 @@ export function sanitizeSkinResult(obj) {
     differential,
     urgency: { level, reason: asString(urgencyIn.reason, 160) },
     red_flags: redFlags,
-    actions,
-    disclaimer: SKIN_DISCLAIMER
+    actions
   };
 }
 

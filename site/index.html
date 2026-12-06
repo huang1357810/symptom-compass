@@ -1035,7 +1035,7 @@
   <div class="view" id="view-home">
     <div class="home-chat">
       <div class="hmsg"><span class="hava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="#fff"/></svg></span><div class="hbub">欢迎使用 <b>「明辨康途 · 健康助手」</b></div></div>
-      <div class="hmsg"><span class="hava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="#fff"/></svg></span><div class="hbub">我帮你把哪里不舒服理一理，看看可能的方向、什么时候该去医院。<b>我不做诊断</b>，也不能替代医生面诊；情况危急请直接拨打 <b>120</b>。</div></div>
+      <div class="hmsg"><span class="hava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="#fff"/></svg></span><div class="hbub">我帮你把哪里不舒服理一理，看看可能的方向和就医时机。</div></div>
       <div class="hmsg"><span class="hava" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="#fff"/></svg></span><div class="hbub">你想先做哪一件？点一下就行。</div></div>
     </div>
     <nav class="home-grid" aria-label="选择功能">
@@ -1065,18 +1065,13 @@
       </button>
     </nav>
     <button type="button" class="home-skip" data-view="view-triage">跳过，直接开始</button>
-    <p class="home-foot">纯本地运行 · 不上传 · 仅供参考</p>
+
   </div>
 
   <div class="view" id="view-triage">
     <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">症状自查</span></div>
 
-  <section class="card notice" id="notice">
-    <p>
-      <b>先说清楚：</b>这个工具帮你梳理症状、看看可能的方向，但<b>不能诊断疾病，也不能替代医生面诊</b>。
-      所有分析都在这台设备上完成，不会上传任何数据。
-    </p>
-  </section>
+
 
   <section class="card agent-card" id="agentCard">
     <div class="sec-head">
@@ -1095,9 +1090,7 @@
       <textarea id="agentInput" rows="2" placeholder="一句话就行，比如「咳嗽三天，有痰」"></textarea>
       <button class="btn primary" id="agentSend" type="button">发送</button>
     </div>
-    <div class="agent-tip">
-      判断在你自己手机上做，模型只把你说的话转成症状；对话内容会发给模型，不含照片和身份信息。
-    </div>
+
     <button class="agent-reset" id="agentReset" type="button">重新开始</button>
   </section>
 
@@ -1425,10 +1418,7 @@
       </ol>
     </div>
 
-    <p class="disclaimer">
-      <b>免责声明：</b>本页面内容仅用于健康教育与就医参考，不构成诊断、处方或治疗方案。药物信息为常见通用名及一般性注意事项，
-      具体品种、剂量、禁忌须以药品说明书和医生/药师意见为准。如出现危险信号或症状迅速加重，请立即前往医院或拨打 120。
-    </p>
+
 
     <div class="feedback" id="feedback" hidden>
       <div class="fb-head">
@@ -1485,8 +1475,8 @@
         <b>皮肤表现拍照</b>
         <span>可选 · 默认只在本机分析</span>
       </div>
-      <p class="sp-note">不做诊断、不识别病名，只记录照片里的外观特征，并给出护理与就医提示。默认不上传、不保存。</p>
-      <label class="sp-consent"><input type="checkbox" id="skinConsent"> 我理解：照片仅用于本次自查，不构成诊断；<b>未勾选不能上传</b>。</label>
+
+      <label class="sp-consent"><input type="checkbox" id="skinConsent"> 照片仅用于本次分析</label>
       <label class="sp-consent"><input type="checkbox" id="skinAllowAi"> 允许把照片发送给 AI 视觉模型做外观分析（可选；不勾选只在本机分析）</label>
       <details class="sp-settings" id="skinAiSettings">
         <summary>AI 识图设置（可选）</summary>
@@ -1564,7 +1554,7 @@
   <footer>
     <span>共 <b id="stat-cond">0</b> 种常见情况 · <b id="stat-sym">0</b> 个症状</span> ·
     <span>纯本地运行</span> ·
-    <span>仅供参考，不替代就医</span> ·
+
     <a href="privacy.html">隐私与数据说明</a>
   </footer>
 
@@ -3949,7 +3939,7 @@ function renderSafety(age, chronic, results){
    用药自查（OTC + 食物/饮品；只提示已知风险，不给肯定结论）
    ========================================================= */
 const MED_QUERY_EMPTY = '本次未发现已知相互作用。但本库只收录常见组合，未提示不等于安全，请以药品说明书为准，拿不准时咨询药师。';
-const MED_QUERY_DISCLAIMER = '本工具仅提示已知风险，不能替代医生或药师的判断。';
+
 
 /* 纯函数：把用户输入药名 + 食物勾选，跑现有 INTERACTION_RULES / FOOD_INTERACTIONS */
 function medQueryCheck(rawNames, foods){
@@ -4018,7 +4008,7 @@ function medQueryHtml(result){
   } else if (!unknown.length && recognized.length){
     html += '<p class="note">' + esc(MED_QUERY_EMPTY) + '</p>';
   }
-  html += '<p class="note">' + esc(MED_QUERY_DISCLAIMER) + '</p>';
+
   const cls = 'safety-box' + (items.length ? (hasRed ? '' : ' ok') : (unknown.length ? '' : ' ok'));
   return { className: cls, html: html };
 }
@@ -4330,7 +4320,7 @@ function showTriage(){
   }
   renderQuestions();
   document.getElementById('intake').classList.add('hidden');
-  document.getElementById('notice').classList.add('hidden');
+  var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
   document.getElementById('results').classList.add('hidden');
   document.getElementById('triage').classList.remove('hidden');
   updateTriageProgress();
@@ -4604,7 +4594,7 @@ function restartAll(){
   document.getElementById('results').classList.add('hidden');
   document.getElementById('triage').classList.add('hidden');
   document.getElementById('intake').classList.remove('hidden');
-  document.getElementById('notice').classList.remove('hidden');
+  var _nt2 = document.getElementById('notice'); if (_nt2) _nt2.classList.remove('hidden');
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (typeof setPager === 'function') setPager(0, false);
   if (typeof renderCareBanner === 'function') renderCareBanner();
@@ -5870,7 +5860,7 @@ function bindEvents(){
     document.getElementById('results').classList.add('hidden');
     document.getElementById('triage').classList.add('hidden');
     document.getElementById('intake').classList.remove('hidden');
-    document.getElementById('notice').classList.remove('hidden');
+    var _nt2 = document.getElementById('notice'); if (_nt2) _nt2.classList.remove('hidden');
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     renderCareBanner();
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -5880,7 +5870,7 @@ function bindEvents(){
     resetAnswers();
     document.getElementById('triage').classList.add('hidden');
     document.getElementById('intake').classList.remove('hidden');
-    document.getElementById('notice').classList.remove('hidden');
+    var _nt2 = document.getElementById('notice'); if (_nt2) _nt2.classList.remove('hidden');
     window.scrollTo({top: 0, behavior: 'smooth'});
   });
 
@@ -6052,7 +6042,7 @@ function bindEvents(){
         const box = document.getElementById('skinResult');
         if (box){
           box.classList.remove('hidden');
-          box.innerHTML = '<p class="sp-note">请先勾选「照片仅用于本次自查，不构成诊断」再上传。</p>';
+          box.innerHTML = '<p class="sp-note">请先勾选同意再上传。</p>';
         }
         return;
       }
@@ -6315,7 +6305,7 @@ function renderSkinResult(){
     skinSection('什么情况必须就医', a.redFlags, 'warn') +
     skinSection('复查节点', a.followUp) +
     skinSection('就诊准备', a.prepare) +
-    '<p class="sp-note">以上是外观记录与一般护理建议，不是诊断，也不替代医生面诊。图片没有上传，也没有保存。</p>';
+    '<p class="sp-note">图片只保存在本机。</p>';
 }
 
 /* 结果页 / 打印报告里的皮肤摘要（不含照片本身） */
@@ -6415,7 +6405,7 @@ function handleSkinFile(file){
 
 /* ---------------- 皮肤 AI 自查（可选，默认不上传） ---------------- */
 const SKIN_AI_VERSION = 'skin-v1';
-const SKIN_AI_DISCLAIMER = '以上为健康科普与就医参考，不构成诊断，具体以皮肤科医生面诊为准。';
+
 const SKIN_AI_SETTINGS_KEY = 'mingbian.skin.ai.v1';
 const SKIN_EMERGENCY_RE = /(胸痛|胸口痛|呼吸困难|喘不上气|意识不清|昏迷|晕倒)/;
 let skinAiState = null;
@@ -6585,7 +6575,7 @@ function renderSkinAiResult(result){
     routine: '可预约皮肤科常规就诊'
   }[level] || '建议皮肤科就诊';
 
-  /* 顺序固定：危险信号 → 就医指引 → 鉴别方向 → 免责 */
+  /* 顺序固定：危险信号 → 就医指引 → 鉴别方向 */
   if ((result.red_flags || []).length){
     parts.push('<div class="ai-card ai-emergency"><p class="ai-title ai-red">需要立刻就医的表现</p>' +
       '<ul class="ai-list">' + result.red_flags.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>');
@@ -6612,7 +6602,7 @@ function renderSkinAiResult(result){
     parts.push('<div class="ai-card"><p>未从照片中得到足够信息，请补充描述或重拍皮损部位。</p></div>');
   }
 
-  parts.push('<p class="sp-note">' + esc(result.disclaimer || SKIN_AI_DISCLAIMER) + '</p>');
+
   parts.push('<div class="sp-row"><button type="button" class="btn ghost" data-skin-act="retake">重新拍一张</button>' +
     '<button type="button" class="btn ghost" data-skin-act="local">改用本地分析</button></div>');
   box.innerHTML = parts.join('');
@@ -6723,7 +6713,7 @@ async function showResults(){
 
   /* 结果列表 */
   const list = document.getElementById('list');
-  const hintHtml = '<p class="hint">按接近程度排的，不是患病概率。同样的表现可能对应好几种情况，最后还得医生结合检查判断。</p>';
+  const hintHtml = '<p class="hint">按接近程度排序</p>';
   const degraded = results.length > 0 && results[0].degraded === true;
   const degradedHint = '<p class="hint"><b>' + DEGRADED_TITLE + '</b>：' + DEGRADED_HINT + '</p>';
 
@@ -6731,7 +6721,7 @@ async function showResults(){
     /* 存在危险信号时，把“其他可能情况”收进折叠区，避免与急症提示冲突 */
     list.innerHTML =
       '<details class="morebox">' +
-        '<summary>仍要查看其他可能情况（仅供参考）</summary>' +
+        '<summary>仍要查看其他可能情况</summary>' +
         '<div class="morebody">' +
           '<p class="hint">排在前面不代表更可能，<b>更不能用来排除心梗、卒中、肺栓塞等急症</b>。请不要因为这里的排名而推迟就医。</p>' +
           results.map((c, i) => renderCondition(c, i, false)).join('') +
@@ -6753,7 +6743,7 @@ async function showResults(){
   }
 
   document.getElementById('intake').classList.add('hidden');
-  document.getElementById('notice').classList.add('hidden');
+  var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
   document.getElementById('triage').classList.add('hidden');
   document.getElementById('results').classList.remove('hidden');
 
@@ -7040,7 +7030,7 @@ function renderWeatherTips(tips){
   }
 
   if (meta){
-    meta.textContent = '数据来自 Open-Meteo，仅供参考';
+    meta.textContent = '数据来自 Open-Meteo';
     meta.classList.remove('hidden');
   }
   list.innerHTML = tips.map(t =>
