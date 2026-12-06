@@ -1132,8 +1132,8 @@
     <div class="body-map">
       <div class="body-stage">
         <div class="body-tabs">
-          <button type="button" class="body-tab on" data-view="front">正面</button>
-          <button type="button" class="body-tab" data-view="back">背面</button>
+          <button type="button" class="body-tab on" data-face="front">正面</button>
+          <button type="button" class="body-tab" data-face="back">背面</button>
         </div>
         <svg class="body-svg" viewBox="0 0 220 450" role="group" aria-label="人体分层示意图">
           <defs>
@@ -1166,7 +1166,7 @@
               <ellipse cx="128" cy="414" rx="14" ry="8"/>
             </g>
 
-            <g class="body-view" data-view="front">
+            <g class="body-view" data-face="front">
               <g class="body-hot" data-part="head"><ellipse class="hit" cx="110" cy="46" rx="26" ry="31"/><circle class="dot" cx="110" cy="46" r="6"/><title>头部</title></g>
               <g class="body-hot" data-part="neck"><ellipse class="hit" cx="110" cy="78" rx="15" ry="12"/><circle class="dot" cx="110" cy="78" r="5"/><title>颈部</title></g>
               <g class="body-hot" data-part="chest"><ellipse class="hit" cx="110" cy="118" rx="34" ry="29"/><circle class="dot" cx="110" cy="118" r="6"/><title>胸部</title></g>
@@ -1182,7 +1182,7 @@
               <g class="body-hot" data-part="foot"><ellipse class="hit" cx="128" cy="354" rx="12" ry="58"/><circle class="dot" cx="128" cy="354" r="5"/><title>小腿、足</title></g>
             </g>
 
-            <g class="body-view hidden" data-view="back">
+            <g class="body-view hidden" data-face="back">
               <g class="body-hot" data-part="neck"><ellipse class="hit" cx="110" cy="78" rx="15" ry="12"/><circle class="dot" cx="110" cy="78" r="5"/><title>后颈</title></g>
               <g class="body-hot" data-part="back"><ellipse class="hit" cx="110" cy="128" rx="34" ry="34"/><circle class="dot" cx="110" cy="128" r="6"/><title>上背</title></g>
               <g class="body-hot" data-part="lowback"><ellipse class="hit" cx="110" cy="182" rx="30" ry="22"/><circle class="dot" cx="110" cy="182" r="6"/><title>腰部、肾区</title></g>
@@ -5193,8 +5193,8 @@ function closeBodyPart(){
 }
 
 function switchBodyView(view){
-  document.querySelectorAll('.body-tab').forEach(b => b.classList.toggle('on', b.dataset.view === view));
-  document.querySelectorAll('.body-view').forEach(g => g.classList.toggle('hidden', g.dataset.view !== view));
+  document.querySelectorAll('.body-tab').forEach(b => b.classList.toggle('on', b.dataset.face === view));
+  document.querySelectorAll('.body-view').forEach(g => g.classList.toggle('hidden', g.dataset.face !== view));
   closeBodyPart();
 }
 
@@ -5305,8 +5305,8 @@ function bindBodyMap(){
   document.querySelectorAll('.body-jump').forEach(btn => {
     btn.addEventListener('click', () => openBodyPart(btn.dataset.part));
   });
-  document.querySelectorAll('.body-tab[data-view]').forEach(btn => {
-    btn.addEventListener('click', () => switchBodyView(btn.dataset.view));
+  document.querySelectorAll('.body-tab[data-face]').forEach(btn => {
+    btn.addEventListener('click', () => switchBodyView(btn.dataset.face));
   });
   document.querySelectorAll('.layer-toggle').forEach(btn => {
     btn.addEventListener('click', () => toggleLayer(btn.dataset.layer));
@@ -7219,7 +7219,7 @@ function showView(id, opts){
 
 function initViews(){
   try {
-    var cards = document.querySelectorAll('[data-view]');
+    var cards = document.querySelectorAll('.home-grid .home-card[data-view], .home-skip[data-view]');
     for (var i = 0; i < cards.length; i++) {
       (function (c) {
         c.addEventListener('click', function (ev) {
