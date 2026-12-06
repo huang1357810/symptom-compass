@@ -69,6 +69,33 @@ ok('VIEW_SHORT 值 = home/med/profile/skin/triage', vals.join(',') === 'home,med
   ok('关键元素仍在 ' + x[0], html.indexOf(x[1]) !== -1, x[1]);
 });
 
+/* ---- 三 bug 修复回归断言 ---- */
+/* 11 data-view 值只能是合法视图（不允许 front/back） */
+const dvVals = Array.from(html.matchAll(/data-view="([^"]*)"/g)).map(m => m[1]);
+const allowViews = ['view-home', 'view-triage', 'view-med', 'view-skin', 'view-profile'];
+ok('data-view 值均为合法视图（无 front/back）', dvVals.every(v => allowViews.includes(v)), Array.from(new Set(dvVals)).join(','));
+
+/* 12 人体图翻页用 data-face front/back */
+ok('.body-tab 使用 data-face 且有 front/back', html.indexOf('class="body-tab on" data-face="front"') !== -1 && html.indexOf('class="body-tab" data-face="back"') !== -1);
+ok('人体图 <g> 不再使用 data-view', html.indexOf('<g class="body-view" data-view') === -1);
+
+/* 13 initViews 选择器限定门厅入口 */
+const iv = html.match(/function initViews\([\s\S]*?\n\}/);
+const ivText = iv ? iv[0] : '';
+ok('initViews 选择器限定门厅入口（含 .home-grid/home-card）', ivText.indexOf('.home-grid') !== -1 && ivText.indexOf('home-card') !== -1, ivText.slice(0, 90));
+
+/* 14 #profileModal 在 #view-profile 内 */
+const vpStart = html.indexOf('id="view-profile"');
+const vpEnd = html.indexOf('/view-profile -->');
+const pm = html.indexOf('id="profileModal"');
+ok('#profileModal 在 #view-profile 内', vpStart !== -1 && vpEnd !== -1 && pm > vpStart && pm < vpEnd, 'vp[' + vpStart + ',' + vpEnd + '] pm=' + pm);
+
+/* 15 不再出现「点身体部位 / 3D」 */
+ok('无「点身体部位 / 3D」字样', html.indexOf('点身体部位 / 3D') === -1);
+
+/* 16 四个功能视图仍各有 vbar/vback */
+ok('四个功能视图 vbar=4 且 vback=4', (html.match(/class="vbar"/g) || []).length === 4 && (html.match(/class="vback"/g) || []).length === 4, 'vbar=' + (html.match(/class="vbar"/g) || []).length);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
