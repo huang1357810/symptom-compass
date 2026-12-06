@@ -1075,7 +1075,7 @@
 
         <div class="pager-nav" role="tablist" aria-label="选择输入方式">
       <button type="button" class="pager-tab on" data-page="0" role="tab" aria-selected="true">说一句话 / 搜索</button>
-      <button type="button" class="pager-tab" data-page="1" role="tab" aria-selected="false">点身体部位 / 3D</button>
+      <button type="button" class="pager-tab" data-page="1" role="tab" aria-selected="false">点身体部位</button>
       <span class="pager-dots" aria-hidden="true"><i class="on"></i><i></i></span>
     </div>
 
@@ -1130,7 +1130,7 @@
 
         </section>
 
-        <section class="pager-page" data-page="1" aria-label="人体部位与 3D">
+        <section class="pager-page" data-page="1" aria-label="人体部位">
 
     <div class="body-map">
       <div class="body-stage">
@@ -4529,7 +4529,7 @@ function toggle(id){
     chip.setAttribute('aria-pressed', String(selected.has(id)));
   }
   updateCount();
-  /* 同步人体图热点与 3D 器官高亮 */
+  /* 同步人体图热点与器官标注 */
   if (typeof updateBodySelection === 'function') updateBodySelection();
 }
 
