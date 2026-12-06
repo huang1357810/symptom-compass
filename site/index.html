@@ -7209,8 +7209,12 @@ function showView(id, opts){
     if (opts && opts.push && typeof history !== 'undefined' && history.pushState) {
       var s = VIEW_SHORT[id];
       if (s) { try { history.pushState({ view: id }, '', '#/' + s); } catch (e) {} }
-
+    } else if (opts && opts.replace && typeof history !== 'undefined' && history.replaceState) {
+      var s2 = VIEW_SHORT[id];
+      if (s2) { try { history.replaceState({ view: id }, '', '#/' + s2); } catch (e) {} }
     }
+  } catch (e) {}
+}
   } catch (e) {}
 }
 
@@ -7231,8 +7235,8 @@ function initViews(){
     var backs = document.querySelectorAll('.vback');
     for (var j = 0; j < backs.length; j++) {
       backs[j].addEventListener('click', function () {
-        if (typeof history !== 'undefined' && history.state && history.state.view && history.length > 1) { try { history.back(); return; } catch (e) {} }
         showView('view-home', { push: false });
+        try { history.replaceState({ view: 'view-home' }, '', '#/home'); } catch (e) {}
       });
     }
     var h = (typeof location !== 'undefined' && location.hash) ? location.hash : '';
