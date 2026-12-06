@@ -508,6 +508,9 @@
     width:100%; max-width:540px; max-height:84vh; overflow:auto; background:var(--paper);
     border-radius:var(--r-3); padding:24px; box-shadow:0 24px 60px rgba(9,38,36,.26);
   }
+  /* 档案视图内：把遮罩变成普通内嵌区块 */
+  #view-profile .modal{position:static; inset:auto; display:block; padding:0; background:none; z-index:auto}
+  #view-profile .modal-card{max-width:100%; max-height:none; box-shadow:none; padding:0}
   .profile-tools{display:flex; gap:8px; flex-wrap:wrap; margin:var(--sp-4) 0 var(--sp-5)}
   .profile-tools .btn{padding:8px 16px; font-size:var(--fs-3)}
   .setting-row{display:flex; align-items:center; gap:8px; font-size:var(--fs-3); color:var(--ink-2); width:100%}
@@ -1529,12 +1532,12 @@
 
   <div class="view" id="view-profile">
     <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">我的档案</span></div>
-  <div class="modal hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+  <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <div class="modal-card">
       <div class="sec-head">
         <h2 id="profileTitle">我的健康档案</h2>
         <span class="spacer"></span>
-        <button class="btn ghost" id="profileClose" type="button" style="padding:8px 14px; font-size:13px">关闭</button>
+        <button class="btn ghost hidden" id="profileClose" type="button" style="padding:8px 14px; font-size:13px">关闭</button>
       </div>
       <p class="hint" id="profileStats" style="margin-top:10px"></p>
       <div class="timeline">
@@ -4732,8 +4735,7 @@ function handleCare(action){
 function openProfile(){
   profile = loadProfile();
   renderProfilePanel();
-  const modal = document.getElementById('profileModal');
-  if (modal) modal.classList.remove('hidden');
+
   /* 登录后时间轴来自服务端，首次打开时拉取 */
   if (accountMe && !accountTimeline) loadAccountTimeline();
 }
@@ -5563,8 +5565,7 @@ function dismissLoginHint(){
 }
 
 function openAccountPanel(){
-  const modal = document.getElementById('profileModal');
-  if (modal) modal.classList.remove('hidden');
+  if (typeof showView === 'function') { try { showView('view-profile', { push: true }); } catch (e) {} }
   const user = document.getElementById('acUser');
   if (user) user.focus();
 }
@@ -6188,20 +6189,20 @@ function bindEvents(){
 
   /* 档案、提醒横幅与通知 */
   const profileBtn = document.getElementById('profileBtn');
-  if (profileBtn) profileBtn.addEventListener('click', openProfile);
+  if (profileBtn) profileBtn.addEventListener('click', () => { if (typeof showView === 'function') showView('view-profile', { push: true }); else openProfile(); });
 
   const profileModal = document.getElementById('profileModal');
   if (profileModal){
     profileModal.addEventListener('click', e => {
-      if (e.target === profileModal) profileModal.classList.add('hidden');
+      if (e.target === profileModal) { if (typeof showView === 'function') showView('view-home', { push: false }); }
     });
   }
 
   const profileClose = document.getElementById('profileClose');
   if (profileClose){
     profileClose.addEventListener('click', () => {
-      const modal = document.getElementById('profileModal');
-      if (modal) modal.classList.add('hidden');
+      if (typeof showView === 'function') showView('view-home', { push: false });
+      try { history.replaceState({ view: 'view-home' }, '', '#/home'); } catch (e) {}
     });
   }
 
