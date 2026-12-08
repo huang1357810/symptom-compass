@@ -35,6 +35,7 @@ function makeKV() {
   const { validateEvals } = await import(pathToFileURL(path.join(ROOT, 'worker', 'evals-schema.mjs')).href);
   const evalsSeed = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker', 'evals-seed.json'), 'utf8'));
   const validate = await import(pathToFileURL(path.join(ROOT, 'worker', 'validate.mjs')).href);
+  const __rate = await import(pathToFileURL(path.join(ROOT, 'worker', 'skin-rate.mjs')).href);
 
   let src = fs.readFileSync(path.join(ROOT, 'worker', 'index.js'), 'utf8');
   src = src.replace(/^import \{ summarizeFeedback \} from '\.\/feedback-stats\.mjs';$/m, '');
@@ -44,6 +45,7 @@ function makeKV() {
   src = src.replace(/^import \{ extractSymptoms \} from '\.\/nlu-llm\.mjs';$/m, '');
   src = src.replace(/^import \{ analyzeSkin, SKIN_PROMPT_VERSION \} from '\.\/skin-ai\.mjs';$/m, '');
   src = src.replace(/^import \{ sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth \} from '\.\/validate\.mjs';$/m, '');
+  src = src.replace(/^import .*from '\.\/skin-rate\.mjs';$/m, '');
   src = src.replace('export default {', 'globalThis.__worker = {');
 
   const sandbox = Object.assign({}, globalThis, {
@@ -58,7 +60,7 @@ function makeKV() {
     clearTimeout: globalThis.clearTimeout,
     summarizeFeedback, validateEvals, evalsSeed,
     extractSymptoms: async () => null,
-    analyzeSkin: async () => null,
+    analyzeSkin: async () => null, skinDailyLimit: __rate.skinDailyLimit, skinDailyLimited: __rate.skinDailyLimited,
     SKIN_PROMPT_VERSION: 'skin-v1',
     register: auth.register, login: auth.login, logout: auth.logout,
     me: auth.me, recover: auth.recover, deleteAccount: auth.deleteAccount,

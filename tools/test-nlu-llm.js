@@ -107,6 +107,7 @@ function okResponse(contentObj) {
     const { summarizeFeedback } = await import(pathToFileURL(path.join(ROOT, 'worker', 'feedback-stats.mjs')).href);
     const { validateEvals } = await import(pathToFileURL(path.join(ROOT, 'worker', 'evals-schema.mjs')).href);
     const validate = await import(pathToFileURL(path.join(ROOT, 'worker', 'validate.mjs')).href);
+    const __rate = await import(pathToFileURL(path.join(ROOT, 'worker', 'skin-rate.mjs')).href);
     const evalsSeed = JSON.parse(fs.readFileSync(path.join(ROOT, 'worker', 'evals-seed.json'), 'utf8'));
     let src = fs.readFileSync(path.join(ROOT, 'worker', 'index.js'), 'utf8');
     src = src.replace(/^import \{ summarizeFeedback \} from '\.\/feedback-stats\.mjs';$/m, '');
@@ -116,6 +117,7 @@ function okResponse(contentObj) {
     src = src.replace(/^import \{ extractSymptoms \} from '\.\/nlu-llm\.mjs';$/m, '');
     src = src.replace(/^import \{ analyzeSkin, SKIN_PROMPT_VERSION \} from '\.\/skin-ai\.mjs';$/m, '');
     src = src.replace(/^import \{ sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth \} from '\.\/validate\.mjs';$/m, '');
+    src = src.replace(/^import .*from '\.\/skin-rate\.mjs';$/m, '');
     src = src.replace('export default {', 'globalThis.__worker = {');
     const mapStore = new Map();
     const kv = { async get(k) { return mapStore.has(k) ? mapStore.get(k) : null; }, async put(k, v) { mapStore.set(k, String(v)); }, async delete(k) { mapStore.delete(k); }, async list() { return { keys: [], list_complete: true }; } };
@@ -125,7 +127,7 @@ function okResponse(contentObj) {
       summarizeFeedback, validateEvals, evalsSeed,
       fetch: async () => ({ ok: false, status: 500, async json() { return {}; } }),
       extractSymptoms: async () => null,
-      analyzeSkin: async () => null, SKIN_PROMPT_VERSION: 'skin-v1',
+      analyzeSkin: async () => null, skinDailyLimit: __rate.skinDailyLimit, skinDailyLimited: __rate.skinDailyLimited, SKIN_PROMPT_VERSION: 'skin-v1',
       register: auth.register, login: auth.login, logout: auth.logout, me: auth.me,
       recover: auth.recover, deleteAccount: auth.deleteAccount, resolveFeedbackOwner: auth.resolveFeedbackOwner,
       listUsers: auth.listUsers, userFeedback: auth.userFeedback,

@@ -192,6 +192,36 @@ const origFetch = globalThis.fetch;
   ok('设置区不再含「测试连接」按钮', html.indexOf('id="skinAiTest"') === -1);
   ok('仍含「开启 AI 识图」勾选框', html.indexOf('id="skinAiEnabled"') !== -1 && html.indexOf('开启 AI 识图') !== -1);
 
+  /* 14. 每日调用上限（默认 20，可配）与前端错误区分 */
+  const rate = await import(pathToFileURL(path.join(ROOT, 'worker', 'skin-rate.mjs')).href);
+  const makeKv = () => { const m = new Map(); return { async get(k){ return m.has(k) ? m.get(k) : null; }, async put(k, v){ m.set(k, v); } }; };
+
+  ok('未设置时默认上限为 20', rate.skinDailyLimit({}) === 20, String(rate.skinDailyLimit({})));
+
+  {
+    const env = { FEEDBACK_KV: makeKv() };
+    let firstTrue = 0;
+    for (let i = 1; i <= 21; i++){ if (await rate.skinDailyLimited(env, '1.1.1.1')){ firstTrue = i; break; } }
+    ok('默认 20：第 20 次不拒、第 21 次被拒', firstTrue === 21, '第 ' + firstTrue + ' 次');
+  }
+  {
+    const env = { FEEDBACK_KV: makeKv(), SKIN_AI_DAILY_LIMIT: '3' };
+    const rs = [];
+    for (let i = 1; i <= 4; i++) rs.push(await rate.skinDailyLimited(env, '2.2.2.2'));
+    ok('配置上限 3：前 3 次放行、第 4 次被拒', rs[0] === false && rs[1] === false && rs[2] === false && rs[3] === true, JSON.stringify(rs));
+  }
+  ok('KV 不可用时不阻断', (await rate.skinDailyLimited({}, '3.3.3.3')) === false);
+
+  ok('前端 daily_limit 显示「今天的 AI 识图次数用完了」', html.indexOf('今天的 AI 识图次数用完了') !== -1);
+
+  const rs0 = html.indexOf('async function runSkinAi');
+  const rs1 = html.indexOf('function renderSkinQuestions');
+  const runSkinSrc = (rs0 !== -1 && rs1 !== -1) ? html.slice(rs0, rs1) : '';
+  ok('前端 daily_limit 分支仍渲染本机结论', runSkinSrc.indexOf("'daily_limit'") !== -1 && runSkinSrc.indexOf('renderSkinResult()') !== -1, String(runSkinSrc.length));
+
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'worker', 'index.js'), 'utf8');
+  ok('服务端命中日限返回 429 且 error 为 daily_limit', /error:\s*'daily_limit'/.test(idxSrc) && idxSrc.indexOf('skinDailyLimited(env, ip)') !== -1 && idxSrc.indexOf(', 429)') !== -1);
+
   if (errors.length) {
     console.error('皮肤 AI 自查校验失败：\n  ' + errors.join('\n  '));
     process.exit(1);
