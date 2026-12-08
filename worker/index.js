@@ -23,6 +23,7 @@ import { extractSymptoms } from './nlu-llm.mjs';
 import { analyzeSkin, SKIN_PROMPT_VERSION } from './skin-ai.mjs';
 import { sanitizeChat, sanitizeNlu, sanitizeSkin, buildHealth } from './validate.mjs';
 import evalsSeed from './evals-seed.json';
+import { skinDailyLimit, skinDailyLimited } from './skin-rate.mjs';
 
 const MAX_TEXT = 300;
 const MAX_TAGS = 5;
@@ -659,6 +660,7 @@ async function handleSkinAnalyze(request, env) {
 
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (await skinRateLimited(env, ip)) return jsonNoStore({ ok: false, error: 'too_many' }, 429);
+  if (await skinDailyLimited(env, ip)) return jsonNoStore({ ok: false, error: 'daily_limit', limit: skinDailyLimit(env) }, 429);
 
   const result = await analyzeSkin(env, {
     stage: stage,

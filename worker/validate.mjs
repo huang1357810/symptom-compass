@@ -92,11 +92,13 @@ export function sanitizeSkin(body) {
 
 export function buildHealth(env) {
   const e = env || {};
+  const dl = Number(e.SKIN_AI_DAILY_LIMIT);
   return {
     ok: true,
     version: WORKER_VERSION,
     llm: !!e.LLM_API_KEY,
     skin: e.SKIN_AI_ENABLED === 'true',
-    kv: !!e.FEEDBACK_KV
+    kv: !!e.FEEDBACK_KV,
+    skinDailyLimit: Number.isFinite(dl) && dl > 0 ? Math.floor(dl) : 20
   };
 }

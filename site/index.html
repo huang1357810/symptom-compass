@@ -967,6 +967,21 @@
   .gate-tip{font-size:var(--fs-2);color:var(--muted-2);text-align:center;margin:0 0 var(--sp-2)}
   .gate.hidden{display:none}
   @media (max-width:480px){ .gate-body{max-height:58vh} }
+  /* ===== 统一转场 + 结果逐块入场（纯表现层，不改业务逻辑/数据/文案） ===== */
+  .stage-ripple{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:60;overflow:hidden}
+  .stage-ripple i{position:absolute;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%) scale(0);background:radial-gradient(circle,var(--teal-l) 0%,rgba(0,0,0,0) 70%);opacity:0;will-change:transform,opacity;animation:stageRipple .30s ease-out forwards}
+  @keyframes stageRipple{0%{transform:translate(-50%,-50%) scale(0);opacity:.55}100%{transform:translate(-50%,-50%) scale(120);opacity:0}}
+  .stage-fade{animation:stageFade .26s ease both}
+  @keyframes stageFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .stagger-in > *{animation:blockIn .34s ease both}
+  @keyframes blockIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .agent-opt.opt--fire{transition:transform .22s ease,opacity .22s ease;transform:scale(.96);opacity:0;pointer-events:none}
+  @media (prefers-reduced-motion: reduce){
+    .stage-ripple{display:none}
+    .stage-fade{animation:none}
+    .stagger-in > *{animation:none !important;animation-delay:0ms !important;opacity:1 !important;transform:none !important}
+    .agent-opt.opt--fire{transition:none;transform:none;opacity:1}
+  }
   /* ?debug=1 调试块，普通用户不可见 */
 </style>
 </head>
@@ -4092,7 +4107,7 @@ function initMedQuery(){
     if (dairy && dairy.checked) foods.add('乳制品/钙');
     const result = medQueryCheck(picked.map(p => p.name), foods);
     const view = medQueryHtml(result);
-    if (resultBox){ resultBox.className = view.className; resultBox.innerHTML = view.html; }
+    if (resultBox){ resultBox.className = view.className; resultBox.innerHTML = view.html; staggerBlocks(resultBox); }
   });
 }
 
@@ -4246,7 +4261,7 @@ function initMedAsk(){
     const raw = q ? String(q.value || '') : '';
     if (medAskClip(raw).replace(/\s+/g, '').length < 2){
       const v0 = medAskHtml(raw, { kind: 'invalid', q: medAskClip(raw) });
-      if (resultBox){ resultBox.className = 'medask-result'; resultBox.innerHTML = v0.html; }
+      if (resultBox){ resultBox.className = 'medask-result'; resultBox.innerHTML = v0.html; staggerBlocks(resultBox); }
       return;
     }
     asking = true;
@@ -4255,7 +4270,7 @@ function initMedAsk(){
     try { res = await medAskRequest(raw); }
     catch (e) { res = { kind: 'error', q: medAskClip(raw) }; }
     const v = medAskHtml(raw, res);
-    if (resultBox){ resultBox.className = 'medask-result ' + v.className; resultBox.innerHTML = v.html; }
+    if (resultBox){ resultBox.className = 'medask-result ' + v.className; resultBox.innerHTML = v.html; staggerBlocks(resultBox); }
     asking = false;
     if (btn){ btn.disabled = false; btn.textContent = '问一下'; }
   }
@@ -6493,9 +6508,18 @@ async function runSkinAi(stage, canvas, extra){
   let resp = null;
   try { resp = await skinAiRequest(stage, payload); } catch (e) { resp = { ok: false, reason: 'network' }; }
   if (!resp || !resp.ok){
+    const err = (resp && resp.error) || '';
     const reason = (resp && resp.reason) || 'unknown';
-    try { console.warn('[skin-ai] analysis failed', { stage: stage, reason: reason, status: resp && resp.status, error: resp && resp.error }); } catch (e) {}
-    if (box) box.innerHTML = '<p class="ai-card ai-urgent">AI 分析暂不可用，以下为本机外观结论；如担心请直接就诊皮肤科。（原因：' + esc(reason) + '）</p>';
+    try { console.warn('[skin-ai] analysis failed', { stage: stage, reason: reason, status: resp && resp.status, error: err }); } catch (e) {}
+    let failMsg;
+    if (err === 'daily_limit'){
+      failMsg = '今天的 AI 识图次数用完了，明天再来。下面是你手机上的外观分析。';
+    } else if (err === 'too_many'){
+      failMsg = '问得太频繁，歇一会儿再试。';
+    } else {
+      failMsg = 'AI 分析暂不可用，以下为本机外观结论；如担心请直接就诊皮肤科。（原因：' + esc(reason) + '）';
+    }
+    if (box) box.innerHTML = '<p class="ai-card ai-urgent">' + failMsg + '</p>';
     renderSkinResult();
     return;
   }
@@ -6742,10 +6766,13 @@ async function showResults(){
     list.innerHTML = (degraded ? degradedHint + hintHtml : hintHtml) + results.map((c, i) => renderCondition(c, i)).join('');
   }
 
-  document.getElementById('intake').classList.add('hidden');
-  var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
-  document.getElementById('triage').classList.add('hidden');
-  document.getElementById('results').classList.remove('hidden');
+  rippleThen(null, function(){
+    document.getElementById('intake').classList.add('hidden');
+    var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
+    document.getElementById('triage').classList.add('hidden');
+    document.getElementById('results').classList.remove('hidden');
+  });
+  staggerBlocks(document.getElementById('results'));
 
   let shareable = false;
   try {
@@ -7228,22 +7255,67 @@ function viewFromHash(){
   if (raw === 'home') return 'view-home';
   return '';
 }
-function showView(id, opts){
+/* ---- 动效工具（纯表现层，不改任何业务逻辑/数据/文案） ---- */
+function prefersReducedMotion(){
+  try { return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+}
+/* 统一转场：所有 stage 内容切换都走这里。坐标取事件点；无事件点取元素中心、再退视口中心。
+   action 立即执行——新内容马上可见（绝不先隐藏），ripple 仅作叠加装饰，300ms 内结束。 */
+function rippleThen(origin, action){
+  if (typeof action === 'function') { try { action(); } catch (e) {} }
+  if (prefersReducedMotion()) return;
   try {
-    var views = document.querySelectorAll('.view');
-    for (var i = 0; i < views.length; i++) {
-      if (views[i].id === id) views[i].classList.add('on'); else views[i].classList.remove('on');
-    }
-    try { window.scrollTo(0, 0); } catch (e) {}
-    if (id === 'view-profile' && typeof openProfile === 'function') { try { openProfile(); } catch (e) {} }
-    if (opts && opts.push && typeof history !== 'undefined' && history.pushState) {
-      var s = VIEW_SHORT[id];
-      if (s) { try { history.pushState({ view: id }, '', '#/' + s); } catch (e) {} }
-    } else if (opts && opts.replace && typeof history !== 'undefined' && history.replaceState) {
-      var s2 = VIEW_SHORT[id];
-      if (s2) { try { history.replaceState({ view: id }, '', '#/' + s2); } catch (e) {} }
-    }
+    var x, y;
+    if (origin && typeof origin.clientX === 'number' && typeof origin.clientY === 'number') { x = origin.clientX; y = origin.clientY; }
+    else if (origin && origin.getBoundingClientRect) { var r = origin.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    else { x = (window.innerWidth || document.documentElement.clientWidth || 0) / 2; y = (window.innerHeight || document.documentElement.clientHeight || 0) / 2; }
+    var layer = document.createElement('div');
+    layer.className = 'stage-ripple';
+    var dot = document.createElement('i');
+    dot.style.left = x + 'px'; dot.style.top = y + 'px';
+    layer.appendChild(dot);
+    (document.body || document.documentElement).appendChild(layer);
+    var done = function(){ if (layer && layer.parentNode) layer.parentNode.removeChild(layer); };
+    dot.addEventListener('animationend', done);
+    setTimeout(done, 420);
   } catch (e) {}
+}
+/* 结果面板逐块入场：同一 keyframes，70ms 递增，最后一块完成 ≤900ms；reduce 下无延迟同时出现 */
+function staggerBlocks(container){
+  if (!container || !container.children) return;
+  try { container.classList.remove('stagger-in'); void container.offsetWidth; container.classList.add('stagger-in'); } catch (e) {}
+  var kids = container.children;
+  var reduced = prefersReducedMotion();
+  for (var i = 0; i < kids.length; i++) {
+    var el = kids[i];
+    if (!el || el.nodeType !== 1) continue;
+    el.style.animationDelay = reduced ? '0ms' : Math.min(i * 70, 560) + 'ms';
+  }
+}
+
+function showView(id, opts){
+  var target = null;
+  try { target = document.getElementById(id); } catch (e) {}
+  rippleThen(opts && opts.origin, function(){
+    try {
+      var views = document.querySelectorAll('.view');
+      for (var i = 0; i < views.length; i++) {
+        if (views[i].id === id) views[i].classList.add('on'); else views[i].classList.remove('on');
+      }
+      try { window.scrollTo(0, 0); } catch (e) {}
+      if (id === 'view-profile' && typeof openProfile === 'function') { try { openProfile(); } catch (e) {} }
+      if (opts && opts.push && typeof history !== 'undefined' && history.pushState) {
+        var s = VIEW_SHORT[id];
+        if (s) { try { history.pushState({ view: id }, '', '#/' + s); } catch (e) {} }
+      } else if (opts && opts.replace && typeof history !== 'undefined' && history.replaceState) {
+        var s2 = VIEW_SHORT[id];
+        if (s2) { try { history.replaceState({ view: id }, '', '#/' + s2); } catch (e) {} }
+      }
+      if (target && !prefersReducedMotion()) {
+        try { target.classList.remove('stage-fade'); void target.offsetWidth; target.classList.add('stage-fade'); } catch (e) {}
+      }
+    } catch (e) {}
+  });
 }
 
 
@@ -7254,7 +7326,7 @@ function initViews(){
       (function (c) {
         c.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault();
-          showView(c.getAttribute('data-view'), { push: true });
+          showView(c.getAttribute('data-view'), { push: true, origin: ev });
           var f = c.getAttribute('data-focus');
           if (f) { var fe = document.getElementById(f); if (fe && fe.focus) { try { fe.focus(); } catch (e) {} } }
 
@@ -7263,8 +7335,8 @@ function initViews(){
     }
     var backs = document.querySelectorAll('.vback');
     for (var j = 0; j < backs.length; j++) {
-      backs[j].addEventListener('click', function () {
-        showView('view-home', { push: false });
+      backs[j].addEventListener('click', function (ev) {
+        showView('view-home', { push: false, origin: ev });
         try { history.replaceState({ view: 'view-home' }, '', '#/home'); } catch (e) {}
       });
     }
@@ -7713,7 +7785,10 @@ function agentBuildPrompt(dict, extras){
     var node = addMsg('bot', html, true);
     var btns = node.querySelectorAll ? node.querySelectorAll('.agent-opt') : [];
     Array.prototype.forEach.call(btns || [], function (b) {
-      b.addEventListener('click', function () { send(b.getAttribute('data-opt')); });
+      b.addEventListener('click', function () {
+        try { b.classList.add('opt--fire'); } catch (e) {}
+        send(b.getAttribute('data-opt'));
+      });
     });
     state.asked[decided.ask.slot] = true;
     state.asks += 1;
