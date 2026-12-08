@@ -26,7 +26,8 @@
 		"LLM_MODEL": "qwen-plus",
 		"LLM_NLU_ENABLED": "true",
 		"SKIN_AI_ENABLED": "true",
-		"SKIN_AI_MODEL": "qwen3.8-flash"
+		"SKIN_AI_MODEL": "qwen3.8-flash",
+		"SKIN_AI_DAILY_LIMIT": "20"
 	},
 	"kv_namespaces": [
 		{
