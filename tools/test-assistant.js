@@ -1,62 +1,39 @@
 /*
  * 智能体入口页测试：node tools/test-assistant.js
- * 断言：可解析、无判定逻辑标识、无红黄绿分级、六个跳转、120、不做诊断、无外部脚本、:root 变量与 index 一致
+ * assistant.html 已改为纯跳转页（location.replace 到首页门厅），不再内嵌六宫格菜单与任何判定逻辑。
+ * 断言 5 条：存在 / ≤40 行 / 含 location.replace('./index.html') / 无六宫格类名 / 无症状用药关键词表。
  */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const file = path.join(ROOT, 'site', 'assistant.html');
 
 const errors = [];
 let total = 0;
 const ok = (name, cond, detail) => { total++; if (!cond) errors.push(name + (detail ? '：' + detail : '')); };
 
-const html = read('site/assistant.html');
-const idx = read('site/index.html');
+/* 1 assistant.html 存在 */
+const exists = fs.existsSync(file);
+const html = exists ? fs.readFileSync(file, 'utf8') : '';
+ok('assistant.html 存在', exists);
 
-/* 1 文件存在且能被解析（基本结构） */
-ok('文件存在且为完整 HTML', html.length > 500 && /^<!DOCTYPE html>/i.test(html) && html.indexOf('</html>') !== -1, html.length + 'B');
+/* 2 文件不超过 40 行 */
+const lineCount = html ? html.split(/\r?\n/).length : 0;
+ok('文件不超过 40 行', lineCount > 0 && lineCount <= 40, lineCount + ' 行');
 
-/* 2 不含判定逻辑标识 */
+/* 3 含 location.replace('./index.html') */
+ok("含 location.replace('./index.html')", html.indexOf("location.replace('./index.html')") !== -1);
+
+/* 4 不含六宫格相关类名（home-grid / home-card） */
+ok('不含六宫格类名 home-grid/home-card', html.indexOf('home-grid') === -1 && html.indexOf('home-card') === -1);
+
+/* 5 不含任何症状/用药关键词表（DIR、RED、medCheck 等） */
 const banned = /\b(DIR|RED|analyze|renderTriage|medAnswer|medCheck)\b/;
 const bm = html.match(banned);
-ok('不含判定函数/数组标识', !bm, bm && bm[0]);
-
-/* 3 不含红黄绿分级结论字符串 */
-ok('不含「红 · /黄 · /绿 · 」分级', html.indexOf('红 · ') === -1 && html.indexOf('黄 · ') === -1 && html.indexOf('绿 · ') === -1);
-
-/* 4 六个菜单跳转（逐个） */
-[['index.html#/triage', '症状自查'], ['index.html#/medask', '用药问答'], ['index.html#/medquery', '用药自查'],
- ['index.html#/skin', '皮肤拍照'], ['chronic.html', '慢病随访'], ['index.html#/profile', '我的档案']].forEach(function (x) {
-  ok('菜单跳转 ' + x[1] + ' → ' + x[0], html.indexOf('href="' + x[0] + '"') !== -1, x[0]);
-});
-
-/* 5 120 急救提示 */
-ok('含 120 急救提示', html.indexOf('120') !== -1);
-
-/* 6 不做诊断或等价声明 */
-ok('含「不做诊断」声明', html.indexOf('不做诊断') !== -1);
-
-/* 7 无外部脚本依赖 */
-ok('无 <script src= 外部依赖', !/<script\s+src=/i.test(html));
-
-/* 8 :root 变量名与 index 完全一致 */
-function rootVars(h) {
-  const s = h.indexOf('  :root{');
-  if (s < 0) return [];
-  const e = h.indexOf('}', s);
-  const block = h.slice(s, e + 1);
-  const names = [];
-  const re = /(--[a-zA-Z0-9-]+)\s*:/g;
-  let m;
-  while ((m = re.exec(block))) names.push(m[1]);
-  return names.sort();
-}
-const a = rootVars(html), b = rootVars(idx);
-ok(':root 变量名与 index 完全一致（数量+名称）', a.length === b.length && a.join(',') === b.join(','), 'assistant=' + a.length + ' index=' + b.length);
+ok('不含症状/用药关键词表标识', !bm, bm && bm[0]);
 
 if (errors.length) {
   console.error('智能体入口页校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
 }
-console.log('智能体入口页 ' + total + '/' + total + ' 通过（导航/无判定/六跳转/120/不做诊断/无外链/令牌一致）');
+console.log('智能体入口页 ' + total + '/' + total + ' 通过（存在 / ≤40 行 / location.replace / 无六宫格 / 无关键词表）');
