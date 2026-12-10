@@ -81,9 +81,17 @@ ok('angX 极端正值 clamp 到 1.15', R.rel3dClampAngX(99) === 1.15, String(R.r
 ok('angX 极端负值 clamp 到 -1.15', R.rel3dClampAngX(-99) === -1.15, String(R.rel3dClampAngX(-99)));
 ok('angX 区间内保持不变', R.rel3dClampAngX(0.5) === 0.5);
 
-/* 4 病名截断 */
-ok('6 字病名截为前 5 字 + …', R.rel3dTruncateName('一二三四五六') === '一二三四五…', R.rel3dTruncateName('一二三四五六'));
-ok('5 字病名不截断', R.rel3dTruncateName('一二三四五') === '一二三四五');
+/* 4 病名截断：先取主名、去括号补充，再按 6 字上限截断 */
+ok('7 字病名截为前 6 字 + …',
+   R.rel3dTruncateName('一二三四五六七') === '一二三四五六…',
+   R.rel3dTruncateName('一二三四五六七'));
+ok('6 字病名不截断', R.rel3dTruncateName('一二三四五六') === '一二三四五六');
+ok('带斜杠别名只取主名',
+   R.rel3dTruncateName('急性胃炎 / 消化性溃疡') === '急性胃炎',
+   R.rel3dTruncateName('急性胃炎 / 消化性溃疡'));
+ok('括号补充被去掉',
+   R.rel3dTruncateName('肺结核（需排查）') === '肺结核',
+   R.rel3dTruncateName('肺结核（需排查）'));
 
 if (errors.length) {
   console.error('关联 3D 图校验失败：\n  ' + errors.join('\n  '));

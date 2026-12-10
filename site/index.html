@@ -7455,7 +7455,11 @@ if (typeof window !== 'undefined' && window.addEventListener){
 /* REL3D-START：结果页关联 3D 图（Canvas 2D 手写投影，零依赖、确定性、不使用随机数） */
 function rel3dTruncateName(name){
   var s = String(name == null ? '' : name);
-  return s.length > 5 ? s.slice(0, 5) + '…' : s;
+  /* 先取主名，丢掉「 / 别名」 */
+  s = s.split(/\s*[\/／]\s*/)[0];
+  /* 去掉括号补充，如「肺结核（需排查）」→「肺结核」 */
+  s = s.replace(/[（(][^）)]*[）)]/g, '').trim();
+  return s.length > 6 ? s.slice(0, 6) + '…' : s;
 }
 function rel3dClampAngX(v){
   return Math.max(-1.15, Math.min(1.15, v));
@@ -7578,6 +7582,7 @@ function rel3dDraw(){
   ctx.font = "700 13px system-ui, sans-serif";
   var txt = rel3dTruncateName(nodes.center.label);
   var tw = ctx.measureText(txt).width;
+  /* 6 字仍放不下：降到 12px 重测，仍超则取前 4 字 */
   if (tw + 22 > 130){
     ctx.font = "700 12px system-ui, sans-serif";
     tw = ctx.measureText(txt).width;
