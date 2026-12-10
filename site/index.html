@@ -627,8 +627,9 @@
   /* 结果页关联 3D 图（Canvas 2D 手写投影） */
   .rel3d{position:relative; margin:4px 0 16px; border-radius:var(--r-2);
     background:radial-gradient(120% 120% at 50% 30%, #EAF1EE, #DDE8E3 70%);
-    overflow:hidden}
-  .rel3d canvas{display:block; width:100%; height:clamp(240px,46vh,380px); touch-action:none}
+    overflow:hidden; display:flex; align-items:center; justify-content:center; padding:6px 0}
+  .rel3d canvas{display:block; width:100%; max-width:400px; height:auto;
+    aspect-ratio:360 / 320; touch-action:none}
   .rel3d-hint{position:absolute; left:0; right:0; bottom:8px; margin:0;
     text-align:center; font-size:11px; color:var(--muted); opacity:.75;
     pointer-events:none; transition:opacity .4s}
@@ -7570,13 +7571,40 @@ function rel3dDraw(){
     ctx.fillText(n.label, left ? p.x + 8 : p.x - 8, p.y);
   });
 
-  /* 4. 中心病名 */
+  /* 4. 中心病名：先画圆角药丸底（手写 arcTo，不用 roundRect），再画白字 */
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = "700 13px system-ui, sans-serif";
+  var txt = rel3dTruncateName(nodes.center.label);
+  var tw = ctx.measureText(txt).width;
+  if (tw + 22 > 130){
+    ctx.font = "700 12px system-ui, sans-serif";
+    tw = ctx.measureText(txt).width;
+    if (tw + 22 > 130){
+      var rawName = String(nodes.center.label || '');
+      txt = rawName.length > 4 ? rawName.slice(0, 4) + '…' : rawName;
+      tw = ctx.measureText(txt).width;
+    }
+  }
+  var pw = Math.min(130, tw + 22), ph = 26;
+  var px0 = cp.x - pw / 2, py0 = cp.y - ph / 2, rad = ph / 2;
+  ctx.beginPath();
+  ctx.moveTo(px0 + rad, py0);
+  ctx.lineTo(px0 + pw - rad, py0);
+  ctx.arcTo(px0 + pw, py0, px0 + pw, py0 + rad, rad);
+  ctx.lineTo(px0 + pw, py0 + ph - rad);
+  ctx.arcTo(px0 + pw, py0 + ph, px0 + pw - rad, py0 + ph, rad);
+  ctx.lineTo(px0 + rad, py0 + ph);
+  ctx.arcTo(px0, py0 + ph, px0, py0 + ph - rad, rad);
+  ctx.lineTo(px0, py0 + rad);
+  ctx.arcTo(px0, py0, px0 + rad, py0, rad);
+  ctx.closePath();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#0C5F55';
+  ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.fillText(rel3dTruncateName(nodes.center.label), cp.x, cp.y);
+  ctx.fillText(txt, cp.x, cp.y);
   ctx.globalAlpha = 1;
 }
 
@@ -7587,6 +7615,7 @@ function rel3dStartLoop(){
     if (!rel3d.running) return;
     var now = Date.now();
     var changed = false;
+    var autoOnly = false;
     if (!rel3d.dragging){
       if (!rel3d.reduced && (Math.abs(rel3d.velX) > 0.0004 || Math.abs(rel3d.velY) > 0.0004)){
         rel3d.angY += rel3d.velX;
@@ -7598,14 +7627,22 @@ function rel3dStartLoop(){
         if (!rel3d.reduced && now - rel3d.lastInteract > 4000){
           rel3d.angY += 0.0016;
           changed = true;
+          autoOnly = true;
         }
       }
     } else {
       changed = true;
     }
     if (changed || rel3d.needsDraw){
-      rel3dDraw();
-      rel3d.needsDraw = false;
+      if (autoOnly && !rel3d.needsDraw){
+        /* 纯自动旋转降帧：每 2 帧才重绘一次；拖动与惯性期间不受影响 */
+        rel3d.autoTick = (rel3d.autoTick || 0) + 1;
+        if (rel3d.autoTick % 2 === 0){ rel3dDraw(); rel3d.needsDraw = false; }
+      } else {
+        rel3d.autoTick = 0;
+        rel3dDraw();
+        rel3d.needsDraw = false;
+      }
     }
     rel3d.rAF = requestAnimationFrame(frame);
   }
@@ -7705,6 +7742,10 @@ function rel3dViewChange(viewId){
     if (rel3d.hintTimer){ clearTimeout(rel3d.hintTimer); rel3d.hintTimer = 0; }
     rel3dStopLoop();
     rel3d.mounted = false;
+  } else if (rel3d.nodes && rel3d.canvas){
+    rel3d.mounted = true;
+    rel3d.needsDraw = true;
+    rel3dStartLoop();
   }
 }
 /* REL3D-END */
