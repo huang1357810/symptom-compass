@@ -31,12 +31,12 @@ const ok = (n, c, d) => { total++; if (!c) errors.push(n + (d ? '：' + d : ''))
 ok('找到 REL3D 代码块', !!block && block.length > 200, String(block.length));
 ok('rel3d 代码不含 Math.random 调用', !/Math\.random/.test(block));
 
-const fns = ['rel3dTruncateName', 'rel3dClampAngX', 'rel3dBuildNodes'].map(n => extractFn(block, n));
-ok('三个纯函数均可提取', fns.every(f => f.length > 0), fns.map(f => f.length).join(','));
+const fns = ['rel3dTruncateName', 'rel3dClampAngX', 'rel3dBuildNodes', 'rel3dMixHex'].map(n => extractFn(block, n));
+ok('四个纯函数均可提取', fns.every(f => f.length > 0), fns.map(f => f.length).join(','));
 
 let R = {};
 try {
-  R = new Function(fns.join('\n') + '\nreturn { rel3dTruncateName, rel3dClampAngX, rel3dBuildNodes };')();
+  R = new Function(fns.join('\n') + '\nreturn { rel3dTruncateName, rel3dClampAngX, rel3dBuildNodes, rel3dMixHex };')();
 } catch (e) {
   errors.push('函数执行失败：' + e.message);
 }
@@ -59,10 +59,28 @@ function mkResult(matchedCount) {
   const n = R.rel3dBuildNodes(mkResult(cnt), SYM);
   ok('matched=' + cnt + ' 时内层节点数为 ' + cnt, n.inner.length === cnt, '实际 ' + n.inner.length);
 });
-/* 外层：未匹配的 g,h 共 2 个 */
+/* 外层：带 care/dept/see 时按建议/科室/就医构建；无则退回症状兜底 */
+{
+  const withAdv = [{
+    name: '测试病', matched: ['a', 'b'],
+    symptoms: { a: 1, b: 0.9, g: 0.5, h: 0.3 },
+    care: ['多喝水', '多休息', '清淡饮食', '不要熬夜'],
+    dept: '呼吸内科',
+    see: '三天不缓解请就医'
+  }];
+  const n = R.rel3dBuildNodes(withAdv, SYM);
+  const careCnt = Math.min(3, withAdv[0].care.length);
+  ok('带 care/dept/see：外层长度 = min(3,care)+dept+see',
+     n.outer.length === careCnt + 1 + 1, '实际 ' + n.outer.length);
+  ok('带 care/dept/see：kind 依次为 care/dept/see',
+     n.outer.map(x => x.kind).join(',') === 'care,care,care,dept,see',
+     n.outer.map(x => x.kind).join(','));
+  ok('外层节点 kind 均非 symptom', n.outer.every(x => x.kind !== 'symptom'));
+}
 {
   const n = R.rel3dBuildNodes(mkResult(2), SYM);
-  ok('外层含未匹配症状且 ≤5', n.outer.length === 2 && n.outer.every(x => x.layer === 'outer'), String(n.outer.length));
+  ok('无 care/dept/see：退回症状兜底，kind 全为 symptom',
+     n.outer.length === 2 && n.outer.every(x => x.kind === 'symptom'), String(n.outer.length));
 }
 /* 中心节点是病名 */
 ok('中心节点为病名', R.rel3dBuildNodes(mkResult(3), SYM).center.label === '一二三四五六');
@@ -75,11 +93,22 @@ ok('中心节点为病名', R.rel3dBuildNodes(mkResult(3), SYM).center.label ===
   ok('内层 (x,y,z) 逐点相等',
     a.inner.every((node, i) => node.x === b.inner[i].x && node.y === b.inner[i].y && node.z === b.inner[i].z));
 }
+/* 带 care 的输入确定性 */
+{
+  const withCare = [{ name: '测试病', matched: ['a', 'b'], symptoms: { a: 1, b: 0.9 }, care: ['多喝水', '多休息'], dept: '内科', see: '就医' }];
+  const a = R.rel3dBuildNodes(withCare, SYM);
+  const b = R.rel3dBuildNodes(withCare, SYM);
+  ok('带 care 的输入两次坐标完全相等', JSON.stringify(a) === JSON.stringify(b));
+}
 
 /* 3 angX clamp */
-ok('angX 极端正值 clamp 到 1.15', R.rel3dClampAngX(99) === 1.15, String(R.rel3dClampAngX(99)));
-ok('angX 极端负值 clamp 到 -1.15', R.rel3dClampAngX(-99) === -1.15, String(R.rel3dClampAngX(-99)));
+ok('angX 极端正值 clamp 到 1.5', R.rel3dClampAngX(99) === 1.5, String(R.rel3dClampAngX(99)));
+ok('angX 极端负值 clamp 到 -1.5', R.rel3dClampAngX(-99) === -1.5, String(R.rel3dClampAngX(-99)));
 ok('angX 区间内保持不变', R.rel3dClampAngX(0.5) === 0.5);
+/* 深度配色插值 */
+ok("rel3dMixHex('#000000','#FFFFFF',0.5) === 'rgb(128,128,128)'",
+   R.rel3dMixHex('#000000', '#FFFFFF', 0.5) === 'rgb(128,128,128)',
+   R.rel3dMixHex('#000000', '#FFFFFF', 0.5));
 
 /* 4 病名截断：先取主名、去括号补充，再按 6 字上限截断 */
 ok('7 字病名截为前 6 字 + …',
