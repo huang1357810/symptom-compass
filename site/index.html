@@ -627,15 +627,19 @@
   /* 结果页关联 3D 图（Canvas 2D 手写投影） */
   .rel3d{position:relative; margin:4px 0 16px; border-radius:var(--r-2);
     background:radial-gradient(120% 120% at 50% 30%, #EAF1EE, #DDE8E3 70%);
-    overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 0}
+    overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 0 22px}
   .rel3d canvas{display:block; width:100%; max-width:560px; height:auto;
     aspect-ratio:360 / 320; touch-action:none}
   .rel3d-legend{display:flex; align-items:center; justify-content:center; gap:6px;
-    margin:0 0 6px; font-size:var(--fs-3); color:var(--muted)}
+    margin:0; font-size:var(--fs-3); color:var(--muted)}
   .rel3d-legend i{width:7px; height:7px; border-radius:50%; display:inline-block}
   .lg-sym{background:#0B4F47; margin-left:8px}
   .lg-adv{background:#8A5638; margin-left:8px}
-  .rel3d-hint{position:absolute; left:0; right:0; bottom:8px; margin:0;
+  .rel3d-z{width:24px; height:24px; padding:0; border:1px solid var(--line-2);
+    border-radius:50%; background:var(--paper); color:var(--ink-2);
+    font-size:var(--fs-3); line-height:1; cursor:pointer}
+  .rel3d-z:hover{background:#EFF4F0}
+  .rel3d-hint{position:absolute; left:0; right:0; bottom:5px; margin:0;
     text-align:center; font-size:11px; color:var(--muted); opacity:.75;
     pointer-events:none; transition:opacity .4s}
   .rel3d-hint.gone{opacity:0}
@@ -1443,6 +1447,8 @@
       <canvas id="rel3dCanvas" role="img" aria-label="症状与可能方向的关联示意，可拖动旋转"></canvas>
       <p class="rel3d-legend">
         <i class="lg-sym"></i>症状<i class="lg-adv"></i>建议与就医
+        <button type="button" class="rel3d-z" id="rel3dZoomIn" aria-label="放大">＋</button>
+        <button type="button" class="rel3d-z" id="rel3dZoomOut" aria-label="缩小">－</button>
       </p>
       <p class="rel3d-hint" id="rel3dHint">拖动旋转 · 双指缩放</p>
     </div>
@@ -6814,9 +6820,9 @@ async function showResults(){
     var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
     document.getElementById('triage').classList.add('hidden');
     document.getElementById('results').classList.remove('hidden');
+    try { if (typeof rel3dMount === 'function') rel3dMount(results, SYMPTOMS); } catch (e) {}
   });
   staggerBlocks(document.getElementById('results'));
-  try { if (typeof rel3dMount === 'function') rel3dMount(results, SYMPTOMS); } catch (e) {}
 
   let shareable = false;
   try {
@@ -7555,7 +7561,7 @@ var rel3d = {
   dragging: false, lastX: 0, lastY: 0, velX: 0, velY: 0,
   rAF: 0, needsDraw: true, lastInteract: 0, hintTimer: 0, hintGone: false,
   bound: false, reduced: false, mounted: false, running: false,
-  autoTick: 0, pointers: {}, pinch: null
+  autoTick: 0, pointers: {}, pinch: null, w: 0, h: 0
 };
 
 function rel3dAlphaFrom(s, sMin, sMax){
@@ -7572,11 +7578,32 @@ function rel3dMixHex(a, b, t){
                   Math.round(A[1] + (B[1] - A[1]) * t) + ',' +
                   Math.round(A[2] + (B[2] - A[2]) * t) + ')';
 }
-function rel3dClampZoom(z){ return Math.max(0.7, Math.min(1.9, z)); }
+function rel3dClampZoom(z){ return Math.max(0.7, Math.min(1.6, z)); }
+
+/* 按 canvas 实际 CSS 尺寸设置位图，再用 ctx.scale 把绘图坐标系保持在 360×320 */
+function rel3dResize(){
+  var c = rel3d.canvas, ctx = rel3d.ctx;
+  if (!c || !ctx) return false;
+  var w = c.clientWidth, h = c.clientHeight;
+  if (!w || !h) return false;
+  if (w === rel3d.w && h === rel3d.h) return false;
+  rel3d.w = w; rel3d.h = h;
+  var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  rel3d.dpr = dpr;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var k = w / 360;
+  ctx.scale(k, k);
+  rel3d.needsDraw = true;
+  return true;
+}
 
 function rel3dDraw(){
   var ctx = rel3d.ctx, nodes = rel3d.nodes;
   if (!ctx || !nodes) return;
+  if (!rel3d.w) rel3dResize();
+  if (!rel3d.w) return;
   var W = 360, H = 320, CXP = 180, CYP = 160, FOV = 620;
   var zm = rel3d.zoom || 1;
   ctx.clearRect(0, 0, W, H);
@@ -7800,6 +7827,7 @@ function rel3dBind(){
   }
   function wheel(e){
     if (!rel3d.mounted) return;
+    if (!e.ctrlKey) return;              /* 普通滚轮交给页面滚动 */
     if (e.preventDefault) e.preventDefault();
     rel3d.zoom = rel3dClampZoom(rel3d.zoom * (1 - e.deltaY * 0.0012));
     rel3d.needsDraw = true;
@@ -7810,6 +7838,13 @@ function rel3dBind(){
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false });
+  var zin = document.getElementById('rel3dZoomIn');
+  var zout = document.getElementById('rel3dZoomOut');
+  if (zin) zin.addEventListener('click', function(){ rel3d.zoom = rel3dClampZoom(rel3d.zoom * 1.15); rel3d.needsDraw = true; rel3d.lastInteract = Date.now(); });
+  if (zout) zout.addEventListener('click', function(){ rel3d.zoom = rel3dClampZoom(rel3d.zoom / 1.15); rel3d.needsDraw = true; rel3d.lastInteract = Date.now(); });
+  if (typeof window !== 'undefined'){
+    window.addEventListener('resize', function(){ if (rel3d.mounted){ rel3dResize(); rel3d.needsDraw = true; } });
+  }
   if (typeof document !== 'undefined'){
     document.addEventListener('visibilitychange', function(){
       if (document.hidden){ rel3dStopLoop(); }
@@ -7831,14 +7866,12 @@ function rel3dMount(results, SYMPTOMS){
 
   el.classList.remove('hidden');
   rel3d.el = el; rel3d.canvas = canvas; rel3d.ctx = ctx;
-  rel3d.dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  canvas.width = Math.round(360 * rel3d.dpr);
-  canvas.height = Math.round(320 * rel3d.dpr);
-  ctx.setTransform(rel3d.dpr, 0, 0, rel3d.dpr, 0, 0);
+  rel3dResize();
   rel3d.nodes = rel3dBuildNodes(results, SYMPTOMS);
   rel3d.angX = -0.25; rel3d.angY = 0.5;
   rel3d.velX = 0; rel3d.velY = 0;
   rel3d.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  rel3d.pointers = {}; rel3d.pinch = null; rel3d.dragging = false;
   rel3d.mounted = true;
   rel3d.needsDraw = true;
   rel3d.lastInteract = Date.now();
@@ -7857,6 +7890,7 @@ function rel3dViewChange(viewId){
     if (rel3d.hintTimer){ clearTimeout(rel3d.hintTimer); rel3d.hintTimer = 0; }
     rel3dStopLoop();
     rel3d.mounted = false;
+    rel3d.pointers = {}; rel3d.pinch = null; rel3d.dragging = false;
   } else if (rel3d.nodes && rel3d.canvas){
     rel3d.mounted = true;
     rel3d.needsDraw = true;

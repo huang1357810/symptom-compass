@@ -31,12 +31,12 @@ const ok = (n, c, d) => { total++; if (!c) errors.push(n + (d ? '：' + d : ''))
 ok('找到 REL3D 代码块', !!block && block.length > 200, String(block.length));
 ok('rel3d 代码不含 Math.random 调用', !/Math\.random/.test(block));
 
-const fns = ['rel3dTruncateName', 'rel3dClampAngX', 'rel3dBuildNodes', 'rel3dMixHex'].map(n => extractFn(block, n));
-ok('四个纯函数均可提取', fns.every(f => f.length > 0), fns.map(f => f.length).join(','));
+const fns = ['rel3dTruncateName', 'rel3dClampAngX', 'rel3dBuildNodes', 'rel3dMixHex', 'rel3dClampZoom'].map(n => extractFn(block, n));
+ok('五个纯函数均可提取', fns.every(f => f.length > 0), fns.map(f => f.length).join(','));
 
 let R = {};
 try {
-  R = new Function(fns.join('\n') + '\nreturn { rel3dTruncateName, rel3dClampAngX, rel3dBuildNodes, rel3dMixHex };')();
+  R = new Function(fns.join('\n') + '\nreturn { rel3dTruncateName, rel3dClampAngX, rel3dBuildNodes, rel3dMixHex, rel3dClampZoom };')();
 } catch (e) {
   errors.push('函数执行失败：' + e.message);
 }
@@ -121,6 +121,11 @@ ok('带斜杠别名只取主名',
 ok('括号补充被去掉',
    R.rel3dTruncateName('肺结核（需排查）') === '肺结核',
    R.rel3dTruncateName('肺结核（需排查）'));
+
+/* 5 缩放上下限 + 位图按实际尺寸（不再写死 360 位图） */
+ok('rel3dClampZoom(9) === 1.6', R.rel3dClampZoom(9) === 1.6, String(R.rel3dClampZoom(9)));
+ok('rel3dClampZoom(0.1) === 0.7', R.rel3dClampZoom(0.1) === 0.7, String(R.rel3dClampZoom(0.1)));
+ok('rel3dDraw 不再出现 canvas.width = Math.round(360', block.indexOf('canvas.width = Math.round(360') === -1);
 
 if (errors.length) {
   console.error('关联 3D 图校验失败：\n  ' + errors.join('\n  '));
