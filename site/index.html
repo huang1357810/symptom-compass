@@ -7403,12 +7403,12 @@ function applyHashRoute(){
   try {
     var h = (typeof location !== 'undefined' && location.hash ? location.hash : '').replace(/^#/, '');
     if (!h || h.charAt(0) !== '/') return;
-    var vid = '';
-    if (h === '/triage') vid = 'view-triage';
-    else if (h === '/medask' || h === '/medquery') vid = 'view-med';
-    else if (h === '/skin') vid = 'view-skin';
-    else if (h === '/profile') vid = 'view-profile';
-    if (!vid) return;
+    /* 单一真源：短名映射统一走 viewFromHash，避免两份表不同步 */
+    var vid = viewFromHash();
+    /* 别名：搜索/自查两个入口都落在用药视图 */
+    if (!vid && (h === '/medask' || h === '/medquery')) vid = 'view-med';
+    /* 兜底：认不出的 hash 一律回门厅，绝不留白屏 */
+    if (!vid) { showView('view-home', { push: false }); return; }
     showView(vid, { push: false });
     try { history.replaceState({ view: vid }, '', location.hash); } catch (e) {}
     if (h === '/triage') {

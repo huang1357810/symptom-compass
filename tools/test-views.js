@@ -96,6 +96,32 @@ ok('无「点身体部位 / 3D」字样', html.indexOf('点身体部位 / 3D') =
 /* 16 四个功能视图仍各有 vbar/vback */
 ok('四个功能视图 vbar=4 且 vback=4', (html.match(/class="vbar"/g) || []).length === 4 && (html.match(/class="vback"/g) || []).length === 4, 'vbar=' + (html.match(/class="vbar"/g) || []).length);
 
+/* 17 路由回归：#/home、#/med 不再白屏（applyHashRoute 复用 viewFromHash + 兜底） */
+function extractFn(src, name) {
+  const start = src.indexOf('function ' + name + '(');
+  if (start < 0) return '';
+  const i = src.indexOf('{', start);
+  let depth = 0;
+  for (let j = i; j < src.length; j++) {
+    if (src[j] === '{') depth++;
+    else if (src[j] === '}') { depth--; if (depth === 0) return src.slice(start, j + 1); }
+  }
+  return '';
+}
+const ahrSrc = extractFn(html, 'applyHashRoute');
+ok('applyHashRoute 复用 viewFromHash(', ahrSrc.indexOf('viewFromHash(') !== -1);
+ok('applyHashRoute 有兜底回门厅分支', ahrSrc.indexOf("showView('view-home'") !== -1);
+const vfhSrc = extractFn(html, 'viewFromHash');
+const vsSrc = (html.match(/var VIEW_SHORT = \{[^}]*\};/) || [''])[0];
+function runViewFromHash(hash) {
+  const f = new Function('location', vsSrc + '\n' + vfhSrc + '\nreturn viewFromHash();');
+  return f({ hash: hash });
+}
+[['#/home', 'view-home'], ['#/triage', 'view-triage'], ['#/med', 'view-med'],
+ ['#/skin', 'view-skin'], ['#/profile', 'view-profile']].forEach(function (p) {
+  ok('viewFromHash ' + p[0] + ' → ' + p[1], runViewFromHash(p[0]) === p[1], runViewFromHash(p[0]));
+});
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
