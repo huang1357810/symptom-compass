@@ -122,6 +122,16 @@ function runViewFromHash(hash) {
   ok('viewFromHash ' + p[0] + ' → ' + p[1], runViewFromHash(p[0]) === p[1], runViewFromHash(p[0]));
 });
 
+/* 18 用药页不再整页折叠：view-med 区间无 details，两张卡直接相邻 */
+const medStart = html.indexOf('id="view-med"');
+const medEnd = html.indexOf('id="view-profile"');
+const medSeg = (medStart !== -1 && medEnd !== -1 && medEnd > medStart) ? html.slice(medStart, medEnd) : '';
+ok('view-med 区间不含 details', medSeg.indexOf('<details') === -1, 'len=' + medSeg.length);
+ok('view-med 区间同时含 medQueryCard 与 medAskCard',
+  medSeg.indexOf('id="medQueryCard"') !== -1 && medSeg.indexOf('id="medAskCard"') !== -1, 'len=' + medSeg.length);
+const detailsCount = (html.match(/<details/g) || []).length;
+ok('details 数量比改动前少 1（8→7）', detailsCount === 7, '实际 ' + detailsCount);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
