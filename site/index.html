@@ -440,6 +440,7 @@
   .mq-foods{display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:var(--sp-4); font-size:var(--fs-3); color:var(--ink-2)}
   .mq-foods label{display:inline-flex; align-items:center; gap:6px; cursor:pointer}
   .mq-foods input{width:16px; height:16px; accent-color:var(--teal)}
+  .mq-empty{margin:0; font-size:var(--fs-3); color:var(--muted-2)}
   .mq-actions{margin-top:var(--sp-4)}
   .med-row textarea{flex:1; min-width:0; padding:12px 12px; font-size:var(--fs-4); color:inherit; border:1px solid var(--line); border-radius:var(--r-1); background:var(--paper); outline:none; resize:vertical; line-height:1.6; font-family:inherit}
   .med-row textarea:focus{border-color:var(--teal); box-shadow:0 0 0 3px rgba(18,121,109,.14)}
@@ -1573,11 +1574,7 @@
       <datalist id="medQueryList"></datalist>
       <div class="med-tags" id="medQueryTags"></div>
       <p class="med-hint" id="medQueryHint">只提示已知风险，不判断能不能一起用。</p>
-      <div class="mq-foods">
-        <label><input type="checkbox" id="mqAlcohol"> 今天会喝酒</label>
-        <label><input type="checkbox" id="mqGrapefruit"> 会吃西柚/喝西柚汁</label>
-        <label><input type="checkbox" id="mqDairy"> 会喝牛奶或吃钙片</label>
-      </div>
+      <div class="mq-foods" id="mqFoods"></div>
       <div class="mq-actions">
         <button type="button" class="btn primary" id="medQueryCheck">检查</button>
       </div>
@@ -3896,22 +3893,57 @@ const INTERACTION_RULES = [
 
 /* 食物/饮品与药物的相互作用（用药自查用；food 与页面复选框取值一致） */
 const FOOD_INTERACTIONS = [
+  /* —— 西柚 —— */
   { re: /硝苯地平|非洛地平|氨氯地平|左旋氨氯地平/, food: '西柚', level: 'yellow',
     text: '西柚会抑制代谢酶，可能使这类降压药在体内蓄积，导致血压过低或心率异常' },
   { re: /阿托伐他汀|辛伐他汀|洛伐他汀/, food: '西柚', level: 'red',
     text: '西柚会显著升高这类他汀的血药浓度，增加肌肉损伤风险；出现不明原因的肌痛、乏力要及时就医' },
+  { re: /卡马西平/, food: '西柚', level: 'yellow',
+    text: '西柚会升高卡马西平的血药浓度，可能加重头晕、嗜睡等不良反应，服药期间尽量避开' },
+
+  /* —— 酒精 —— */
   { re: /头孢/, food: '酒精', level: 'red',
-    text: '饮酒后使用头孢类抗菌药可能引起双硫仑样反应（面部潮红、心悸、恶心），用药期间及停药后数天内都应避免饮酒' },
+    text: '饮酒后使用头孢类抗菌药可能引起双硫仑样反应（面部潮红、心悸、恶心），用药期间及停药后数天内都应避免饮酒；另外藿香正气水、酒心巧克力、醉虾醉蟹也含酒精，同样要避开' },
   { re: /甲硝唑/, food: '酒精', level: 'red',
-    text: '甲硝唑与酒精同用可能引起双硫仑样反应，用药期间及停药后数天内都应避免饮酒' },
-  { re: /对乙酰氨基酚/, food: '酒精', level: 'yellow',
+    text: '甲硝唑与酒精同用可能引起双硫仑样反应，用药期间及停药后数天内都应避免饮酒；藿香正气水、酒心巧克力等含酒精的制品也要避开' },
+  { re: /二甲双胍/, food: '酒精', level: 'red',
+    text: '大量饮酒会增加二甲双胍相关乳酸酸中毒的风险，服药期间不要酗酒，出现恶心、乏力、呼吸深快应立即就医' },
+  { re: /格列美脲|格列齐特|格列吡嗪|格列本脲|胰岛素/, food: '酒精', level: 'yellow',
+    text: '酒精会加重降糖药的低血糖风险，可能掩盖心慌、出汗等低血糖表现，饮酒前后要测血糖并随身带糖' },
+  { re: /华法林/, food: '酒精', level: 'yellow',
+    text: '大量饮酒会影响华法林的抗凝效果、波动 INR，增加出血风险；如果需要饮酒请告诉医生，并按时复查 INR' },
+  { re: /对乙酰氨基酚|复方氨酚烷胺|氨酚黄那敏|感冒灵/, food: '酒精', level: 'yellow',
     text: '饮酒会增加对乙酰氨基酚的肝损伤风险，避免同时饮酒或长期大量饮酒后服用' },
   { re: /氯苯那敏|扑尔敏|苯海拉明|氯雷他定|西替利嗪/, food: '酒精', level: 'yellow',
     text: '酒精会加重抗组胺药的嗜睡和头晕，服药期间避免饮酒、驾车或操作机器' },
+  { re: /布洛芬|萘普生|双氯芬酸|阿司匹林/, food: '酒精', level: 'yellow',
+    text: '饮酒会加重这类止痛药对胃黏膜的刺激，增加消化道出血风险' },
+  { re: /舍曲林|帕罗西汀|氟西汀|西酞普兰|文拉法辛|度洛西汀|米氮平|阿米替林/, food: '酒精', level: 'yellow',
+    text: '酒精会加重这类药物引起的嗜睡、头晕和情绪波动，服药期间尽量不饮酒' },
+
+  /* —— 乳制品 / 钙 —— */
   { re: /四环素|左氧氟沙星/, food: '乳制品/钙', level: 'yellow',
     text: '牛奶、钙片会与这类抗菌药结合，降低吸收，建议与乳制品间隔 2 小时以上' },
-  { re: /布洛芬|萘普生|双氯芬酸|阿司匹林/, food: '酒精', level: 'yellow',
-    text: '饮酒会加重这类止痛药对胃黏膜的刺激，增加消化道出血风险' }
+  { re: /左甲状腺素|优甲乐/, food: '乳制品/钙', level: 'yellow',
+    text: '牛奶、钙片会明显降低左甲状腺素的吸收，服药与乳制品间隔至少 4 小时' },
+
+  /* —— 深绿叶菜 —— */
+  { re: /华法林/, food: '深绿叶菜', level: 'yellow',
+    text: '深绿叶菜（菠菜、西兰花、芥蓝等）富含维生素 K，会减弱华法林的作用。关键不是完全不吃，而是保持每天的摄入量稳定；如果突然大量增加或减少，要告诉医生并按时复查 INR' },
+
+  /* —— 高钾食物 —— */
+  { re: /卡托普利|依那普利|贝那普利|培哚普利|雷米普利|氯沙坦|缬沙坦|厄贝沙坦|替米沙坦|奥美沙坦|螺内酯/, food: '高钾食物', level: 'yellow',
+    text: '这类药会升高血钾。大量吃香蕉、橙子、土豆，或使用低钠盐（含氯化钾）时需要留意；肾功能不全者更要请医生评估，不要自行补钾' },
+
+  /* —— 咖啡 / 浓茶 —— */
+  { re: /左甲状腺素|优甲乐/, food: '咖啡/浓茶', level: 'yellow',
+    text: '咖啡和浓茶会减少左甲状腺素的吸收，建议服药与水同服，咖啡、茶至少间隔 30–60 分钟' },
+  { re: /左氧氟沙星/, food: '咖啡/浓茶', level: 'yellow',
+    text: '左氧氟沙星会减慢咖啡因的代谢，同用容易出现心悸、失眠，服药期间少喝咖啡和浓茶' },
+
+  /* —— 豆制品 —— */
+  { re: /左甲状腺素|优甲乐/, food: '豆制品', level: 'yellow',
+    text: '豆浆、豆制品会影响左甲状腺素的吸收，建议与服药间隔 4 小时以上' }
 ];
 
 /* 纯函数：返回需要提示的用药安全问题 */
@@ -4079,13 +4111,54 @@ function initMedQuery(){
   const hint = document.getElementById('medQueryHint');
   const listEl = document.getElementById('medQueryList');
   const resultBox = document.getElementById('medQueryResult');
-  const alcohol = document.getElementById('mqAlcohol');
-  const grapefruit = document.getElementById('mqGrapefruit');
-  const dairy = document.getElementById('mqDairy');
   const checkBtn = document.getElementById('medQueryCheck');
   const picked = [];
+  const mqChecked = new Set();
+  const FOOD_ORDER = ['酒精', '西柚', '乳制品/钙', '深绿叶菜', '高钾食物', '咖啡/浓茶', '豆制品'];
+  const FOOD_LABEL = {
+    '酒精': '今天会喝酒（含藿香正气水、酒心巧克力）',
+    '西柚': '会吃西柚 / 喝西柚汁',
+    '乳制品/钙': '会喝牛奶或吃钙片',
+    '深绿叶菜': '常吃深绿叶菜（菠菜 / 西兰花）',
+    '高钾食物': '会吃低钠盐或大量香蕉、橙子',
+    '咖啡/浓茶': '会喝咖啡或浓茶',
+    '豆制品': '会喝豆浆或吃豆制品'
+  };
+
+  function foodsFor(names){
+    var set = new Set();
+    names.forEach(function (n) {
+      FOOD_INTERACTIONS.forEach(function (r) { if (r.re.test(n)) set.add(r.food); });
+    });
+    return set;
+  }
+
+  function renderFoodQuestions(){
+    var box = document.getElementById('mqFoods');
+    if (!box) return;
+    var avail = foodsFor(picked.map(function (p) { return p.name; }));
+    /* 药被删掉后，清掉不再相关的勾选 */
+    Array.from(mqChecked).forEach(function (f) { if (!avail.has(f)) mqChecked.delete(f); });
+
+    if (!avail.size){
+      box.innerHTML = '<p class="mq-empty">先添加药名，这里会出现和这些药相关的饮食提醒。</p>';
+      return;
+    }
+    box.innerHTML = FOOD_ORDER.filter(function (f) { return avail.has(f); }).map(function (f) {
+      return '<label><input type="checkbox" data-food="' + esc(f) + '"' +
+        (mqChecked.has(f) ? ' checked' : '') + '> ' + esc(FOOD_LABEL[f]) + '</label>';
+    }).join('');
+
+    box.querySelectorAll('input[data-food]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        var f = el.getAttribute('data-food');
+        if (el.checked) mqChecked.add(f); else mqChecked.delete(f);
+      });
+    });
+  }
 
   if (listEl) listEl.innerHTML = MED_DICT.map(m => '<option value="' + esc(m.n) + '"></option>').join('');
+  renderFoodQuestions();
 
   const catLabelOf = cat => CAT_LABEL[cat] || MED_CATS[cat] || cat;
 
@@ -4103,6 +4176,7 @@ function initMedQuery(){
         if (hint) hint.textContent = gone ? '已移除「' + gone.name + '」' : '';
       });
     });
+    renderFoodQuestions();
   }
 
   function addName(){
@@ -4142,10 +4216,7 @@ function initMedQuery(){
       if (resultBox){ resultBox.className = 'safety-box hidden'; resultBox.innerHTML = ''; }
       return;
     }
-    const foods = new Set();
-    if (alcohol && alcohol.checked) foods.add('酒精');
-    if (grapefruit && grapefruit.checked) foods.add('西柚');
-    if (dairy && dairy.checked) foods.add('乳制品/钙');
+    const foods = mqChecked;
     const result = medQueryCheck(picked.map(p => p.name), foods);
     const view = medQueryHtml(result);
     if (resultBox){ resultBox.className = view.className; resultBox.innerHTML = view.html; staggerBlocks(resultBox); }
