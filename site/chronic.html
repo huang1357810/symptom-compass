@@ -288,31 +288,11 @@
 </footer>
 
 <!-- 设置 -->
-<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-label="设置">
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-label="数据管理">
   <div class="panel">
     <button class="close" id="closeSettings" type="button" aria-label="关闭">×</button>
-    <h3>设置</h3>
-    <p class="sub">API Key 只保存在本机浏览器，不会上传到本项目的服务器（本项目也没有服务器）。</p>
-
-    <label class="field"><span>API 地址（OpenAI 兼容）</span>
-      <input id="apiBase" type="text" placeholder="https://api.deepseek.com" spellcheck="false">
-    </label>
-    <label class="field"><span>模型名</span>
-      <input id="apiModel" type="text" placeholder="deepseek-chat" spellcheck="false">
-    </label>
-    <label class="field"><span>API Key</span>
-      <input id="apiKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off">
-    </label>
-    <div class="note">
-      地址填到域名根即可，程序会自动补 <code>/chat/completions</code>；也支持填你自建的代理地址。
-      如果浏览器控制台报 CORS，说明该服务商不允许网页直连，需要换成允许跨域的代理。
-    </div>
-    <div class="row">
-      <button class="btn primary" id="saveSettings" type="button">保存</button>
-      <button class="btn ghost small" id="testApi" type="button">测试连接</button>
-    </div>
-
-    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+    <h3>数据管理</h3>
+    <p class="sub">记录只保存在这台设备的浏览器里，不上传。</p>
 
     <div class="row" style="margin-top:0">
       <button class="btn ghost small" id="exportBtn" type="button">导出数据（JSON）</button>
@@ -329,7 +309,7 @@
 
   var KEY = 'mingbian.chronic.v1';
 
-  var DEFAULT_SETTINGS = { base: 'https://api.deepseek.com', model: 'deepseek-chat', key: '' };
+  var DEFAULT_SETTINGS = {};
 
   var state = {
     profile: null,
@@ -946,11 +926,8 @@
   }
 
   function updateChatMode() {
-    var has = !!(state.settings.key && state.settings.base);
-    $('chatMode').textContent = has ? '已接大模型' : '本地知识库';
-    $('chatNote').textContent = has
-      ? '回答由所配置的 AI 服务生成，仅作健康管理参考。提问内容会发送到该服务商。'
-      : '当前未配置 API，回答来自本地规则库，不联网。可在右上角“设置”里接入大模型。';
+    $('chatMode').textContent = '在线问答';
+    $('chatNote').textContent = '回答由本站 AI 服务生成，仅作健康管理参考；断网或服务异常时自动改用本地知识库。';
   }
 
   function showTyping(on) {
@@ -973,32 +950,29 @@
   }
 
   async function callLLM(question) {
-    var base = (state.settings.base || '').replace(/\/+$/, '');
-    var url = base + '/chat/completions';
     var msgs = [{ role: 'system', content: SYS_PROMPT }];
-    state.chat.slice(-6).forEach(function (m) { msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }); });
+    state.chat.slice(-6).forEach(function (m) {
+      msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content });
+    });
     msgs.push({ role: 'user', content: question });
 
-    var res = await fetch(url, {
+    var res = await fetch('/api/chat', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + state.settings.key
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: state.settings.model || 'deepseek-chat',
         messages: msgs,
+        model: 'qwen-plus',
         temperature: 0.3,
         max_tokens: 700
       })
     });
     var data = null;
     try { data = await res.json(); } catch (e) { /* 非 JSON 响应 */ }
-    if (!res.ok) {
-      var msg = (data && data.error && (data.error.message || data.error)) || ('HTTP ' + res.status);
-      throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    if (res.status === 429) throw new Error('请求太频繁，请稍后再试');
+    if (!res.ok || !data || data.ok !== true) {
+      throw new Error((data && data.error) || ('HTTP ' + res.status));
     }
-    var text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    var text = data.content;
     if (!text) throw new Error('返回内容为空');
     return text.trim();
   }
@@ -1020,14 +994,6 @@
       return;
     }
 
-    var hasKey = !!(state.settings.key && state.settings.base);
-    if (!hasKey) {
-      var local = localAnswer(question);
-      addMsg('ai', local);
-      state.chat.push({ role: 'assistant', content: local });
-      save();
-      return;
-    }
 
     setBusy(true);
     showTyping(true);
@@ -1040,7 +1006,7 @@
     } catch (e) {
       showTyping(false);
       var fallback = localAnswer(question);
-      var tip = '调用失败：' + e.message + '\n可能原因：Key 无效、额度不足、模型名不对，或该服务商不允许网页直连（CORS）。\n下面先用本地知识库回答：\n\n' + fallback;
+      var tip = 'AI 服务暂时不可用（' + e.message + '），下面先用本地知识库回答：\n\n' + fallback;
       addMsg('sys', tip);
       state.chat.push({ role: 'assistant', content: fallback });
       save();
@@ -1064,9 +1030,7 @@
 
   /* ---------------- 设置 ---------------- */
   function openSettings() {
-    $('apiBase').value = state.settings.base || '';
-    $('apiModel').value = state.settings.model || '';
-    $('apiKey').value = state.settings.key || '';
+
     $('settingsModal').classList.add('on');
   }
   $('settingsBtn').addEventListener('click', openSettings);
@@ -1075,37 +1039,6 @@
     if (e.target === $('settingsModal')) $('settingsModal').classList.remove('on');
   });
 
-  $('saveSettings').addEventListener('click', function () {
-    state.settings = {
-      base: ($('apiBase').value || '').trim(),
-      model: ($('apiModel').value || '').trim() || 'deepseek-chat',
-      key: ($('apiKey').value || '').trim()
-    };
-    save();
-    updateChatMode();
-    $('settingsModal').classList.remove('on');
-  });
-
-  $('testApi').addEventListener('click', async function () {
-    var btn = $('testApi');
-    var old = btn.textContent;
-    btn.disabled = true; btn.textContent = '测试中…';
-    var bak = state.settings;
-    state.settings = {
-      base: ($('apiBase').value || '').trim(),
-      model: ($('apiModel').value || '').trim() || 'deepseek-chat',
-      key: ($('apiKey').value || '').trim()
-    };
-    try {
-      var r = await callLLM('只回复两个字：可以');
-      alert('连接成功，模型回复：' + r.slice(0, 60));
-    } catch (e) {
-      alert('连接失败：' + e.message);
-    } finally {
-      state.settings = bak;
-      btn.disabled = false; btn.textContent = old;
-    }
-  });
 
   /* ---------------- 导出 / 清空 ---------------- */
   function download(name, text, type) {
@@ -1200,6 +1133,13 @@
   /* ---------------- 启动 ---------------- */
   function init() {
     load();
+    /* 迁移：旧版本把 API Key 存在本机，现在改由服务端持有，主动清除 */
+    try {
+      if (state.settings && (state.settings.key || state.settings.base || state.settings.model)) {
+        state.settings = {};
+        save();
+      }
+    } catch (e) {}
     $('logDate').value = todayStr();
     $('logDate').max = todayStr();
     fillProfile();
