@@ -81,6 +81,24 @@ ok('8 不含「禁止/必须停药/可以一起吃」', hit.length === 0, '0 个
     t.indexOf('不是完全不吃') !== -1 && t.indexOf('稳定') !== -1, '含「不是完全不吃」「稳定」', clip(t));
 }
 
+/* 10 空白态文案：已加药但没有相关食物时，不再误提示「先添加药名」 */
+const renderFoodSrc = (function () {
+  const start = html.indexOf('function renderFoodQuestions(');
+  if (start < 0) return '';
+  const i = html.indexOf('{', start);
+  let depth = 0;
+  for (let j = i; j < html.length; j++) {
+    if (html[j] === '{') depth++;
+    else if (html[j] === '}') { depth--; if (depth === 0) return html.slice(start, j + 1); }
+  }
+  return '';
+})();
+ok('10 renderFoodQuestions 同时含两种空白态文案',
+  renderFoodSrc.indexOf('先添加药名') !== -1 && renderFoodSrc.indexOf('这些药暂时没有') !== -1,
+  '含「先添加药名」与「这些药暂时没有」', 'len=' + renderFoodSrc.length);
+ok('10 空白态分支引用 picked.length',
+  renderFoodSrc.indexOf('picked.length') !== -1, '含 picked.length', 'len=' + renderFoodSrc.length);
+
 const failed = results.filter(r => !r.ok);
 if (failed.length) {
   console.error('食物交互测试失败：');

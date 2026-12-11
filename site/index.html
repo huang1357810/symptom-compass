@@ -4142,7 +4142,9 @@ function initMedQuery(){
     Array.from(mqChecked).forEach(function (f) { if (!avail.has(f)) mqChecked.delete(f); });
 
     if (!avail.size){
-      box.innerHTML = '<p class="mq-empty">先添加药名，这里会出现和这些药相关的饮食提醒。</p>';
+      box.innerHTML = '<p class="mq-empty">' + (picked.length
+        ? '这些药暂时没有需要特别注意的饮食搭配。'
+        : '先添加药名，这里会出现和这些药相关的饮食提醒。') + '</p>';
       return;
     }
     box.innerHTML = FOOD_ORDER.filter(function (f) { return avail.has(f); }).map(function (f) {
