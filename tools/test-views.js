@@ -132,6 +132,28 @@ ok('view-med 区间同时含 medQueryCard 与 medAskCard',
 const detailsCount = (html.match(/<details/g) || []).length;
 ok('details 数量比改动前少 1（8→7）', detailsCount === 7, '实际 ' + detailsCount);
 
+/* 19 用药页双页签：自查 / 问答 */
+const tabsBlock = (html.match(/<div class="med-tabs"[\s\S]*?<\/div>/) || [''])[0];
+const tabValList = tabsBlock.match(/data-medtab="([^"]+)"/g) || [];
+ok('存在 med-tabs 且恰好 2 个 data-medtab（query / ask）',
+  tabsBlock.indexOf('class="med-tabs"') !== -1 && tabValList.length === 2 &&
+    tabValList.join('|') === 'data-medtab="query"|data-medtab="ask"',
+  '实际 ' + tabValList.join(','));
+const setTabSrc = extractFn(html, 'setMedTab');
+ok('setMedTab 函数体同时含 medQueryCard 与 medAskCard',
+  setTabSrc.indexOf('medQueryCard') !== -1 && setTabSrc.indexOf('medAskCard') !== -1, 'len=' + setTabSrc.length);
+const homeMedCards = html.match(/<button[^>]*class="home-card"[^>]*data-view="view-med"[^>]*>/g) || [];
+const homeTabVals = homeMedCards.map(s => (s.match(/data-medtab="([^"]+)"/) || [])[1] || '');
+ok('首页两张用药卡各带 data-medtab 且一 ask 一 query',
+  homeMedCards.length === 2 && homeTabVals.slice().sort().join(',') === 'ask,query',
+  'cards=' + homeMedCards.length + ' vals=' + homeTabVals.join(','));
+const dmButtons = html.match(/<button[^>]*data-medtab[^>]*>/g) || [];
+ok('未复用 .pager-tab（med-tab 存在、data-medtab 元素不含 pager-tab）',
+  html.indexOf('med-tab') !== -1 && html.indexOf('data-medtab') !== -1 &&
+    dmButtons.length >= 2 && dmButtons.every(s => !/pager-tab/.test(s)),
+  'buttons=' + dmButtons.length + ' pagerReuse=' + dmButtons.filter(s => /pager-tab/.test(s)).length);
+ok('applyHashRoute 函数体含 setMedTab', ahrSrc.indexOf('setMedTab') !== -1, 'len=' + ahrSrc.length);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);

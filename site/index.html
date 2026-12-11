@@ -147,6 +147,12 @@
     border-radius:var(--r-2); padding:16px; box-shadow:none;
   }
   .card-sub + .card-sub{margin-top:var(--sp-4)}
+  .med-tabs{display:flex; gap:8px; margin:0 0 var(--sp-4)}
+  .med-tab{font-size:var(--fs-3); padding:8px 16px; border-radius:999px;
+    border:1px solid var(--line); background:var(--paper); color:var(--muted);
+    cursor:pointer; transition:.18s}
+  .med-tab:hover{border-color:var(--teal-b); background:#F5F9F7; color:var(--teal-ink)}
+  .med-tab.on{background:var(--teal-d); border-color:var(--teal-d); color:#fff; font-weight:600}
 
   /* 折叠入口：从虚线框改成安静的实底条，去掉 +/− 号改用统一箭头，视觉重量低于卡 */
   .fold{margin-top:var(--sp-4)}
@@ -1088,11 +1094,11 @@
         <span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 12v3a4 4 0 0 0 8 0v-1"/><circle cx="18" cy="11" r="2"/></svg></span>
         <span class="ht">症状自查</span><span class="hd">说一句话，帮你梳理可能方向和就医时机</span>
       </button>
-      <button type="button" class="home-card" data-view="view-med" data-focus="medAskQ">
+      <button type="button" class="home-card" data-view="view-med" data-medtab="ask" data-focus="medAskQ">
         <span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg></span>
         <span class="ht">用药问答</span><span class="hd">直接问：头孢能喝酒吗、能一起吃吗</span>
       </button>
-      <button type="button" class="home-card" data-view="view-med" data-focus="medQueryInput">
+      <button type="button" class="home-card" data-view="view-med" data-medtab="query" data-focus="medQueryInput">
         <span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(45 12 12)"/><path d="M8.5 8.5 15.5 15.5"/></svg></span>
         <span class="ht">用药自查</span><span class="hd">填 1–3 种药，检查常见相互作用</span>
       </button>
@@ -1559,6 +1565,10 @@
 
   <div class="view" id="view-med">
     <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">用药</span></div>
+    <div class="med-tabs" role="tablist" aria-label="用药方式">
+      <button type="button" class="med-tab on" data-medtab="query" role="tab" aria-selected="true">用药自查</button>
+      <button type="button" class="med-tab" data-medtab="ask" role="tab" aria-selected="false">用药问答</button>
+    </div>
   <section class="card-sub" id="medQueryCard" aria-labelledby="medQueryTitle">
       <div class="sec-head">
         <h2 id="medQueryTitle">用药自查</h2>
@@ -7431,6 +7441,21 @@ function staggerBlocks(container){
   }
 }
 
+/* 用药页签：自查 / 问答，默认自查 */
+function setMedTab(tab){
+  var t = (tab === 'ask') ? 'ask' : 'query';
+  var tabs = document.querySelectorAll('.med-tab');
+  for (var i = 0; i < tabs.length; i++){
+    var on = tabs[i].getAttribute('data-medtab') === t;
+    tabs[i].classList.toggle('on', on);
+    tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  var q = document.getElementById('medQueryCard');
+  var a = document.getElementById('medAskCard');
+  if (q) q.classList.toggle('hidden', t !== 'query');
+  if (a) a.classList.toggle('hidden', t !== 'ask');
+}
+
 function showView(id, opts){
   var target = null;
   try { target = document.getElementById(id); } catch (e) {}
@@ -7466,6 +7491,8 @@ function initViews(){
         c.addEventListener('click', function (ev) {
           if (ev && ev.preventDefault) ev.preventDefault();
           showView(c.getAttribute('data-view'), { push: true, origin: ev });
+          var mt = c.getAttribute('data-medtab');
+          if (mt && typeof setMedTab === 'function') setMedTab(mt);
           var f = c.getAttribute('data-focus');
           if (f) { var fe = document.getElementById(f); if (fe && fe.focus) { try { fe.focus(); } catch (e) {} } }
 
@@ -7479,6 +7506,13 @@ function initViews(){
         try { history.replaceState({ view: 'view-home' }, '', '#/home'); } catch (e) {}
       });
     }
+    var mtabs = document.querySelectorAll('.med-tab');
+    for (var k = 0; k < mtabs.length; k++){
+      (function (b) {
+        b.addEventListener('click', function () { setMedTab(b.getAttribute('data-medtab')); });
+      })(mtabs[k]);
+    }
+    if (typeof setMedTab === 'function') setMedTab('query');
     var h = (typeof location !== 'undefined' && location.hash) ? location.hash : '';
     if (/^#s=/.test(h)) { showView('view-triage', { push: false }); }
     else if (/^#\//.test(h)) { /* 交给 applyHashRoute 处理 */ }
@@ -7507,8 +7541,7 @@ function applyHashRoute(){
     } else if (h === '/medask' || h === '/medquery') {
       var t = document.getElementById(h === '/medask' ? 'medAskCard' : 'medQueryCard');
       if (t) {
-        var d = t.closest ? t.closest('details') : null;
-        if (d) d.open = true;
+        if (typeof setMedTab === 'function') setMedTab(h === '/medask' ? 'ask' : 'query');
         setTimeout(function(){ try { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
       }
 
