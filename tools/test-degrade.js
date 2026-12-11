@@ -2,7 +2,7 @@
  * 故障降级自测：node tools/test-degrade.js（已加入 run-all-tests）
  *
  * 覆盖 4 项：
- *   1. 断网：天气提示块隐藏，分诊纯函数仍可用
+ *   1. 断网：天气提示块保留（不隐藏，显示取不到数据说明），分诊纯函数仍可用
  *   2. /api/feedback 500：提示可重试，且不清空已选症状
  *   3. KV 不可用：后台 503，前端不抛错、走本地保存
  *   4. 清 Cookie：自动降级游客，反馈带 anonId
@@ -132,13 +132,15 @@ async function loadFrontend() {
     if (!cond) errors.push(name + (detail ? '：' + detail : ''));
   };
 
-  /* ---------- 1. 断网：天气隐藏，分诊可用 ---------- */
+  /* ---------- 1. 断网：天气块保留，分诊可用 ---------- */
   const fe = await loadFrontend();
   fe.setFetch(async () => { throw new Error('offline'); });
   await vm.runInContext('initWeatherTips()', fe.sandbox).catch(() => {});
   await new Promise(r => setTimeout(r, 50));
-  ok('断网时天气提示块隐藏', fe.els.envTips && fe.els.envTips.hidden === true,
-    'hidden=' + (fe.els.envTips && fe.els.envTips.hidden));
+  ok('断网时天气块保留并显示取不到数据说明',
+    !(fe.els.envTips && fe.els.envTips.hidden === true) &&
+      String(fe.els.envMeta && fe.els.envMeta.textContent).indexOf('暂时取不到天气数据') !== -1,
+    'hidden=' + (fe.els.envTips && fe.els.envTips.hidden) + ', meta=' + (fe.els.envMeta && fe.els.envMeta.textContent));
   const results = vm.runInContext('scoreConditions(new Set(["sore_throat","fever"]))', fe.sandbox);
   ok('断网时分诊纯函数仍可用', Array.isArray(results) && results.length > 0, '结果数=' + (results && results.length));
 

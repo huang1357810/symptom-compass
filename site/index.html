@@ -1114,6 +1114,19 @@
   <div class="view" id="view-triage">
     <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">症状自查</span></div>
 
+    <details class="env-tips" id="envTips" open>
+      <summary>天气健康提示（可选）</summary>
+      <div class="env-body">
+        <p class="hint">填个城市，看看今天适不适合出门</p>
+        <div class="env-row">
+          <input id="envCityInput" type="text" maxlength="20" placeholder="例如：杭州" autocomplete="off">
+          <button type="button" class="btn ghost" id="envCitySave">保存</button>
+        </div>
+        <p class="env-meta hidden" id="envMeta"></p>
+        <div id="envTipList"></div>
+      </div>
+    </details>
+
 
 
   <section class="card agent-card" id="agentCard">
@@ -1184,18 +1197,6 @@
       <button class="preset" data-preset="head">头痛头晕</button>
     </div>
 
-    <details class="env-tips" id="envTips">
-      <summary>天气健康提示（可选）</summary>
-      <div class="env-body">
-        <p class="hint">填个城市，看看今天适不适合出门</p>
-        <div class="env-row">
-          <input id="envCityInput" type="text" maxlength="20" placeholder="例如：杭州" autocomplete="off">
-          <button type="button" class="btn ghost" id="envCitySave">保存</button>
-        </div>
-        <p class="env-meta hidden" id="envMeta"></p>
-        <div id="envTipList"></div>
-      </div>
-    </details>
 
     <details class="all-symptoms" id="allSymptomsBox">
       <summary id="allSymptomsSummary">全部症状（按系统分组）</summary>
@@ -7179,7 +7180,13 @@ async function initWeatherTips(){
     const data = await fetchWeatherData(city, false);
     renderWeatherTips(weatherTipsFor(data));
   } catch (e) {
-    box.hidden = true;
+    var list = document.getElementById('envTipList');
+    var meta = document.getElementById('envMeta');
+    if (list) list.innerHTML = '';
+    if (meta){
+      meta.textContent = '暂时取不到天气数据，稍后再试或换个城市名';
+      meta.classList.remove('hidden');
+    }
   }
 }
 
@@ -7204,7 +7211,13 @@ async function saveEnvCity(){
     const data = await fetchWeatherData(city, true);
     renderWeatherTips(weatherTipsFor(data));
   } catch (e) {
-    if (box) box.hidden = true;
+    var list = document.getElementById('envTipList');
+    var meta = document.getElementById('envMeta');
+    if (list) list.innerHTML = '';
+    if (meta){
+      meta.textContent = '暂时取不到天气数据，稍后再试或换个城市名';
+      meta.classList.remove('hidden');
+    }
   }
 }
 
