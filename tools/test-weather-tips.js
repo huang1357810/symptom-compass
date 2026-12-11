@@ -56,12 +56,12 @@ sandbox.fetch = () => Promise.reject(new Error('no network in test'));
 
 vm.createContext(sandbox);
 vm.runInContext(
-  m[1] + '\n;globalThis.__out={weatherTipsFor,selectSymptomForTip,SYMPTOMS};' +
+  m[1] + '\n;globalThis.__out={weatherTipsFor,selectSymptomForTip,SYMPTOMS,renderWeatherTips};' +
   'globalThis.__sel=selected;globalThis.__lastResults=lastResults;',
   sandbox,
   { timeout: 8000 }
 );
-const { weatherTipsFor, selectSymptomForTip, SYMPTOMS } = sandbox.__out;
+const { weatherTipsFor, selectSymptomForTip, SYMPTOMS, renderWeatherTips } = sandbox.__out;
 
 const errors = [];
 const ids = tips => tips.map(t => t.id);
@@ -129,8 +129,19 @@ const seg = html.slice(html.indexOf('function selectSymptomForTip'), html.indexO
 if (seg.indexOf('toggle(id)') === -1) errors.push('应复用现有 toggle 逻辑');
 if (seg.indexOf('showResults') !== -1) errors.push('不应自动调用 showResults');
 
+/* 10. 无提示时保留输入行并显示说明（本次修复） */
+renderWeatherTips([]);
+const etList = els.envTipList;
+const etBox = els.envTips;
+if (!etList || String(etList.innerHTML).indexOf('没有需要特别提醒') === -1) {
+  errors.push('无提示时应显示「今天没有需要特别提醒的天气风险」，实际 ' + (etList && etList.innerHTML));
+}
+if (etBox && etBox.hidden) errors.push('无提示时天气块不应带 hidden（应为 false）');
+const seSrc = (html.match(/function setEditMode\([\s\S]*?\n\}/) || [''])[0];
+if (seSrc.indexOf("getElementById('envTips')") === -1) errors.push('setEditMode 应控制 #envTips 显隐');
+
 if (errors.length) {
   console.error('天气提示校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
 }
-console.log('天气提示用例 14/14 通过（5 条规则命中/不命中 + 上限 3 张 + 文案红线 + 点击勾选）');
+console.log('天气提示用例 17/17 通过（5 条规则命中/不命中 + 上限 3 张 + 文案红线 + 点击勾选 + 无提示保留输入行）');

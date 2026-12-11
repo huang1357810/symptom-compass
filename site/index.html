@@ -829,6 +829,7 @@
   .env-see{font-size:var(--fs-3); padding:4px 8px; border:1px solid var(--teal-b); background:var(--teal-l); color:var(--teal-ink); border-radius:999px; cursor:pointer}
   .env-see:hover{background:#D8E9E5}
   .env-meta{font-size:var(--fs-3); color:var(--muted); margin:6px 0 0}
+  .env-empty{margin:var(--sp-3) 0 0; font-size:var(--fs-3); color:var(--muted)}
 
   .login-hint{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:var(--sp-5) 0 0; padding:12px;
               border:1px dashed var(--teal-b); border-radius:var(--r-2); background:var(--teal-l); font-size:var(--fs-3); color:var(--ink-2)}
@@ -5912,9 +5913,11 @@ function setEditMode(show){
   var card = document.getElementById('agentCard');
   var fold = document.getElementById('intakeFold');
   var intake = document.getElementById('intake');
+  var env = document.getElementById('envTips');
   if (card) card.classList.toggle('hidden', !show);
   if (fold) fold.classList.toggle('hidden', !show);
   if (intake) intake.classList.toggle('hidden', !show);
+  if (env) env.classList.toggle('hidden', !show);
 }
 
 function bindEvents(){
@@ -7093,7 +7096,7 @@ async function fetchEnvJson(url){
   }
 }
 
-/* 把提示卡渲染到首页区块；无提示或失败时整块隐藏 */
+/* 把提示卡渲染到天气区块；无提示时保留输入行并显示说明 */
 function renderWeatherTips(tips){
   const box = document.getElementById('envTips');
   const list = document.getElementById('envTipList');
@@ -7101,9 +7104,9 @@ function renderWeatherTips(tips){
   if (!box || !list) return;
 
   if (!tips.length){
-    list.innerHTML = '';
-    if (meta){ meta.textContent = ''; meta.classList.add('hidden'); }
-    box.hidden = true;
+    list.innerHTML = '<p class="env-empty">今天没有需要特别提醒的天气风险。</p>';
+    if (meta){ meta.textContent = '数据来自 Open-Meteo'; meta.classList.remove('hidden'); }
+    box.hidden = false;
     return;
   }
 
@@ -7167,7 +7170,7 @@ async function fetchWeatherData(city, force){
   return data;
 }
 
-/* 页面加载时调用：有城市才请求（优先 1 小时缓存），失败静默隐藏整块 */
+/* 页面加载时调用：有城市才请求（优先 1 小时缓存），失败时保留输入行，只清空提示列表并显示说明 */
 async function initWeatherTips(){
   const box = document.getElementById('envTips');
   if (!box) return;
