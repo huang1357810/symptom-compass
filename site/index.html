@@ -7225,14 +7225,36 @@ function selectSymptomForTip(id){
 }
 
 async function fetchWeatherData(city, force){
+  const raw = String(city || '').trim();
+  /* 「河南 商丘」「河南周口」→ 取最后一段作为地名，省份仅用于后续提示 */
+  const parts = raw.split(/[\s,，·]+/).filter(Boolean);
+  const place = parts.length ? parts[parts.length - 1] : raw;
   if (!force){
     const cached = readWeatherCache(city);
     if (cached) return cached;
   }
   const geo = await fetchEnvJson('https://geocoding-api.open-meteo.com/v1/search?name=' +
-    encodeURIComponent(city) + '&count=1&language=zh');
-  const hit = geo && Array.isArray(geo.results) ? geo.results[0] : null;
-  if (!hit) throw new Error('city not found');
+    encodeURIComponent(place) + '&count=10&language=zh');
+  const all = (geo && Array.isArray(geo.results)) ? geo.results : [];
+
+  /* 精确匹配 + 只认中国境内，避免「周口」取到四川的村子 */
+  const normName = s => String(s == null ? '' : s).replace(/市$/, '').trim().toLowerCase();
+  const placeNorm = normName(place);
+  const exact = all.filter(x => x && x.country_code === 'CN' && normName(x.name) === placeNorm);
+
+  if (!exact.length) throw new Error('city_not_found');
+
+  /* 多个同名地点：优先人口最大的；人口为 0 信息不足则报歧义 */
+  const withPop = exact.filter(x => (x.population || 0) > 0);
+  let hit = null;
+  if (withPop.length){
+    withPop.sort((a, b) => (b.population || 0) - (a.population || 0));
+    hit = withPop[0];
+  } else if (exact.length === 1){
+    hit = exact[0];
+  } else {
+    throw new Error('city_ambiguous');
+  }
 
   const lat = hit.latitude, lon = hit.longitude;
   const [weather, air] = await Promise.all([
@@ -7268,10 +7290,13 @@ async function initWeatherTips(){
     var list = document.getElementById('envTipList');
     var meta = document.getElementById('envMeta');
     if (list) list.innerHTML = '';
-    if (meta){
-      meta.textContent = '暂时取不到天气数据，稍后再试或换个城市名';
-      meta.classList.remove('hidden');
+    var msg = '暂时取不到天气数据，稍后再试或换个城市名';
+    if (e && e.message === 'city_not_found'){
+      msg = '没找到这个地名。可以试试拼音（例如 shangqiu）或加上省份，如「河南 商丘」。';
+    } else if (e && e.message === 'city_ambiguous'){
+      msg = '找到多个同名地点，请加上省份再试，如「河南 周口」。';
     }
+    if (meta){ meta.textContent = msg; meta.classList.remove('hidden'); }
   }
 }
 
@@ -7299,10 +7324,13 @@ async function saveEnvCity(){
     var list = document.getElementById('envTipList');
     var meta = document.getElementById('envMeta');
     if (list) list.innerHTML = '';
-    if (meta){
-      meta.textContent = '暂时取不到天气数据，稍后再试或换个城市名';
-      meta.classList.remove('hidden');
+    var msg = '暂时取不到天气数据，稍后再试或换个城市名';
+    if (e && e.message === 'city_not_found'){
+      msg = '没找到这个地名。可以试试拼音（例如 shangqiu）或加上省份，如「河南 商丘」。';
+    } else if (e && e.message === 'city_ambiguous'){
+      msg = '找到多个同名地点，请加上省份再试，如「河南 周口」。';
     }
+    if (meta){ meta.textContent = msg; meta.classList.remove('hidden'); }
   }
 }
 
