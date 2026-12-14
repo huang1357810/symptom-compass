@@ -1582,20 +1582,10 @@
     <div class="skin-photo" id="skinPhoto">
       <div class="sp-head">
         <b>皮肤表现拍照</b>
-        <span>可选 · 默认只在本机分析</span>
-      </div>
-
-      <label class="sp-consent"><input type="checkbox" id="skinConsent"> 照片仅用于本次分析</label>
-      <label class="sp-consent"><input type="checkbox" id="skinAllowAi"> 允许把照片发送给 AI 视觉模型做外观分析（可选；不勾选只在本机分析）</label>
-      <details class="sp-settings" id="skinAiSettings">
-        <summary>AI 识图设置（可选）</summary>
-        <div class="sp-set-body">
-          <label class="sp-consent"><input type="checkbox" id="skinAiEnabled"> 开启 AI 识图（默认关闭；关闭时拍照只在本机分析，不发任何请求）</label>
-          <p class="hint">密钥存在服务器上，你这边看不到；照片只有你勾了同意才会发出去。</p>
-
-          <p class="ac-msg" id="skinAiMsg"></p>
         </div>
-      </details>
+
+      <label class="sp-consent"><input type="checkbox" id="skinAiEnabled"> 开启 AI 识图（可选）</label>
+      <p class="ac-msg" id="skinAiMsg"></p>
       <input id="skinFile" type="file" accept="image/*" capture="environment" hidden>
       <div class="sp-row">
         <button type="button" class="btn ghost" id="skinPick">拍照 / 选择照片</button>
@@ -6245,15 +6235,7 @@ function bindEvents(){
   const skinFile = document.getElementById('skinFile');
   if (skinPick && skinFile){
     skinPick.addEventListener('click', () => {
-      const consent = document.getElementById('skinConsent');
-      if (!consent || !consent.checked){
-        const box = document.getElementById('skinResult');
-        if (box){
-          box.classList.remove('hidden');
-          box.innerHTML = '<p class="sp-note">请先勾选同意再上传。</p>';
-        }
-        return;
-      }
+
       skinFile.click();
     });
     skinFile.addEventListener('change', () => handleSkinFile(skinFile.files && skinFile.files[0]));
@@ -6579,7 +6561,7 @@ function handleSkinFile(file){
       renderSkinResult();
       renderSkinSummary();
 
-      const allowAi = document.getElementById('skinAllowAi');
+      const allowAi = document.getElementById('skinAiEnabled');
       if (allowAi && allowAi.checked){
         const longSide = Math.max(img.width, img.height);
         const bright = features && typeof features.brightness === 'number' ? features.brightness * 255 : null;
@@ -6682,7 +6664,7 @@ async function runSkinAi(stage, canvas, extra){
   if (!skinAiSettings().enabled){
     if (box){
       box.classList.remove('hidden');
-      box.innerHTML = '<p class="ai-card">AI 识图未开启（可在「AI 识图设置」中开启）；以下为本机外观结论。</p>';
+      box.innerHTML = '<p class="ai-card">未开启 AI 识图，以下为本机外观结论。</p>';
     }
     renderSkinResult();
     return;

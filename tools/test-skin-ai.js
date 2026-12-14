@@ -173,9 +173,7 @@ const origFetch = globalThis.fetch;
 
   /* 13. 前端静态约束 */
   const html = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8');
-  ok('前端有免责勾选', html.indexOf('id="skinConsent"') !== -1);
-  ok('前端有允许 AI 勾选', html.indexOf('id="skinAllowAi"') !== -1);
-  ok('未勾选不能上传的提示', html.indexOf('请先勾选同意再上传') !== -1);
+
   ok('AI 失败兜底文案', html.indexOf('AI 分析暂不可用') !== -1);
   ok('请求带 prompt 版本', html.indexOf("const SKIN_AI_VERSION = 'skin-v1'") !== -1 || html.indexOf('skin-v1') !== -1);
   const iRed = html.indexOf('result.red_flags');

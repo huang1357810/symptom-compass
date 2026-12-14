@@ -130,7 +130,7 @@ ok('view-med 区间不含 details', medSeg.indexOf('<details') === -1, 'len=' + 
 ok('view-med 区间同时含 medQueryCard 与 medAskCard',
   medSeg.indexOf('id="medQueryCard"') !== -1 && medSeg.indexOf('id="medAskCard"') !== -1, 'len=' + medSeg.length);
 const detailsCount = (html.match(/<details/g) || []).length;
-ok('details 数量比改动前少 1（8→7）', detailsCount === 7, '实际 ' + detailsCount);
+ok('details 数量（用药整页折叠与皮肤设置折叠各移除 1 后为 6）', detailsCount === 6, '实际 ' + detailsCount);
 
 /* 19 用药页双页签：自查 / 问答 */
 const tabsBlock = (html.match(/<div class="med-tabs"[\s\S]*?<\/div>/) || [''])[0];
