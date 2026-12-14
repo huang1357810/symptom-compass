@@ -978,7 +978,11 @@
   .view{display:none}
   .view.on{display:block}
   .vbar{position:sticky;top:0;z-index:5;background:var(--bg);height:44px;display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-3);color:var(--teal-ink);margin:0 0 var(--sp-3)}
-  .vback{border:none;background:transparent;color:var(--teal-ink);font:inherit;font-size:var(--fs-3);cursor:pointer;padding:4px}
+  .vback{border:1px solid var(--teal-b); background:var(--teal-l); color:var(--teal-ink);
+    font:inherit; font-size:var(--fs-3); font-weight:600; cursor:pointer;
+    border-radius:999px; padding:8px 16px; white-space:nowrap; transition:.18s}
+  .vback:hover{background:#D8E9E5}
+  .vback:active{transform:scale(.98)}
   .vttl{font-weight:600}
   .home-chat{padding:56px 0 8px}
   .hmsg{display:flex;gap:var(--sp-3);align-items:flex-end;margin:var(--sp-4) 0;animation:vIn .22s ease-out both}
@@ -1127,7 +1131,7 @@
   </div>
 
   <div class="view" id="view-triage">
-    <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">症状自查</span></div>
+    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">症状自查</span></div>
 
     <details class="env-tips" id="envTips" open>
       <summary>天气健康提示（可选）</summary>
@@ -1540,7 +1544,7 @@
   </div><!-- /view-triage -->
 
   <div class="view" id="view-skin">
-    <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">皮肤拍照</span></div>
+    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">皮肤拍照</span></div>
     <div class="skin-photo" id="skinPhoto">
       <div class="sp-head">
         <b>皮肤表现拍照</b>
@@ -1572,7 +1576,7 @@
   </div>
 
   <div class="view" id="view-med">
-    <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">用药</span></div>
+    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">用药</span></div>
     <div class="med-tabs" role="tablist" aria-label="用药方式">
       <button type="button" class="med-tab on" data-medtab="query" role="tab" aria-selected="true">用药自查</button>
       <button type="button" class="med-tab" data-medtab="ask" role="tab" aria-selected="false">用药问答</button>
@@ -1628,7 +1632,7 @@
   </footer>
 
   <div class="view" id="view-profile">
-    <div class="vbar"><button type="button" class="vback">← 返回</button><span class="vttl">我的档案</span></div>
+    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">我的档案</span></div>
   <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <div class="modal-card">
       <div class="sec-head">

@@ -164,6 +164,15 @@ ok('搜索框位于全部症状折叠区内',
 ok('页签文案不再包含「说一句话 / 搜索」',
   html.indexOf('说一句话 / 搜索') === -1, '不存在', 'found');
 
+/* 21 内页返回按钮统一为胶囊，文案统一「← 返回首页」 */
+const vbackRule = (html.match(/\.vback\{[^}]*\}/) || [''])[0];
+ok('.vback 使用胶囊圆角 border-radius:999px',
+  vbackRule.indexOf('border-radius:999px') !== -1, '含 border-radius:999px', 'len=' + vbackRule.length);
+const backPlain = (html.match(/← 返回(?!首页)/g) || []).length;
+const backHome = (html.match(/← 返回首页/g) || []).length;
+ok('返回按钮文案统一为「← 返回首页」',
+  backPlain === 0 && backHome === 4, '0 个「← 返回」/ 4 个「← 返回首页」', backPlain + ' / ' + backHome);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
