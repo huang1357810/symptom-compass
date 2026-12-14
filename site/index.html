@@ -121,6 +121,9 @@
     background:linear-gradient(122deg,#0C302C 0%,#123E38 56%,#164A42 100%);
     padding:32px 16px 72px;
   }
+  body.inner-view .hero{display:none}
+  body.inner-view .wrap{margin-top:0}
+  html{overflow-x:clip}
   .hero::after{                       /* 一束斜向暖光，替代原来的白色光斑 */
     content:""; position:absolute; left:-10%; right:-10%; bottom:-132px; height:262px;
     background:radial-gradient(closest-side, rgba(241,225,193,.15), rgba(241,225,193,0) 72%);
@@ -977,13 +980,32 @@
   /* ===== 视图切换 / 门厅（只做显隐与容器） ===== */
   .view{display:none}
   .view.on{display:block}
-  .vbar{position:sticky;top:0;z-index:5;background:var(--bg);height:44px;display:flex;align-items:center;gap:var(--sp-3);font-size:var(--fs-3);color:var(--teal-ink);margin:0 0 var(--sp-3)}
-  .vback{border:1px solid var(--teal-b); background:var(--teal-l); color:var(--teal-ink);
-    font:inherit; font-size:var(--fs-3); font-weight:600; cursor:pointer;
-    border-radius:999px; padding:8px 16px; white-space:nowrap; transition:.18s}
-  .vback:hover{background:#D8E9E5}
-  .vback:active{transform:scale(.98)}
-  .vttl{font-weight:600}
+  .vbar{
+    position:sticky; top:0; z-index:20; overflow:hidden; color:#fff;
+    background:linear-gradient(122deg,#0C302C 0%,#123E38 56%,#164A42 100%);
+    padding:var(--sp-5) var(--sp-5) var(--sp-7);
+    margin:0 0 var(--sp-4);
+    width:100vw; margin-left:calc(50% - 50vw);
+  }
+  .vbar::after{
+    content:""; position:absolute; left:-10%; right:-10%; bottom:-132px; height:262px;
+    background:radial-gradient(closest-side, rgba(241,225,193,.15), rgba(241,225,193,0) 72%);
+    pointer-events:none;
+  }
+  .vbar > *{position:relative; z-index:1}
+  .vback{
+    flex:none; cursor:pointer; font-size:var(--fs-3); font-weight:600; color:#fff;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.32);
+    border-radius:999px; padding:8px 16px; white-space:nowrap; transition:.18s;
+  }
+  .vback:hover{background:rgba(255,255,255,.18)}
+  .vmid{
+    position:absolute; left:var(--sp-5); right:var(--sp-5); top:0; bottom:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    pointer-events:none; text-align:center;
+  }
+  .vttl{font-size:var(--fs-6); font-weight:700; letter-spacing:.06em}
+  .vsub{margin-top:4px; font-size:var(--fs-3); color:rgba(255,255,255,.88)}
   .home-chat{padding:56px 0 8px}
   .hmsg{display:flex;gap:var(--sp-3);align-items:flex-end;margin:var(--sp-4) 0;animation:vIn .22s ease-out both}
   .hmsg:nth-child(2){animation-delay:.08s}
@@ -1131,7 +1153,13 @@
   </div>
 
   <div class="view" id="view-triage">
-    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">症状自查</span></div>
+    <div class="vbar">
+      <button type="button" class="vback">← 返回首页</button>
+      <div class="vmid">
+        <span class="vttl">症状自查</span>
+        <span class="vsub">说一句话，帮你梳理可能方向和就医时机</span>
+      </div>
+    </div>
 
     <details class="env-tips" id="envTips" open>
       <summary>天气健康提示（可选）</summary>
@@ -1544,7 +1572,13 @@
   </div><!-- /view-triage -->
 
   <div class="view" id="view-skin">
-    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">皮肤拍照</span></div>
+    <div class="vbar">
+      <button type="button" class="vback">← 返回首页</button>
+      <div class="vmid">
+        <span class="vttl">皮肤拍照</span>
+        <span class="vsub">记录外观特征，给护理与就医提示</span>
+      </div>
+    </div>
     <div class="skin-photo" id="skinPhoto">
       <div class="sp-head">
         <b>皮肤表现拍照</b>
@@ -1576,7 +1610,13 @@
   </div>
 
   <div class="view" id="view-med">
-    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">用药</span></div>
+    <div class="vbar">
+      <button type="button" class="vback">← 返回首页</button>
+      <div class="vmid">
+        <span class="vttl">用药</span>
+        <span class="vsub">自查相互作用，或直接提问</span>
+      </div>
+    </div>
     <div class="med-tabs" role="tablist" aria-label="用药方式">
       <button type="button" class="med-tab on" data-medtab="query" role="tab" aria-selected="true">用药自查</button>
       <button type="button" class="med-tab" data-medtab="ask" role="tab" aria-selected="false">用药问答</button>
@@ -1632,7 +1672,13 @@
   </footer>
 
   <div class="view" id="view-profile">
-    <div class="vbar"><button type="button" class="vback">← 返回首页</button><span class="vttl">我的档案</span></div>
+    <div class="vbar">
+      <button type="button" class="vback">← 返回首页</button>
+      <div class="vmid">
+        <span class="vttl">我的档案</span>
+        <span class="vsub">症状时间轴与健康记录</span>
+      </div>
+    </div>
   <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
     <div class="modal-card">
       <div class="sec-head">
@@ -7591,6 +7637,7 @@ function showView(id, opts){
   try { target = document.getElementById(id); } catch (e) {}
   rippleThen(opts && opts.origin, function(){
     try {
+      document.body.classList.toggle('inner-view', id !== 'view-home');
       var views = document.querySelectorAll('.view');
       for (var i = 0; i < views.length; i++) {
         if (views[i].id === id) views[i].classList.add('on'); else views[i].classList.remove('on');

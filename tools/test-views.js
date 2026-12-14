@@ -173,6 +173,16 @@ const backHome = (html.match(/← 返回首页/g) || []).length;
 ok('返回按钮文案统一为「← 返回首页」',
   backPlain === 0 && backHome === 4, '0 个「← 返回」/ 4 个「← 返回首页」', backPlain + ' / ' + backHome);
 
+/* 22 内页顶部栏改为通栏深绿页头（与慢病随访一致） */
+const showViewSrc = extractFn(html, 'showView');
+ok('showView 函数体含 inner-view 切换',
+  showViewSrc.indexOf('inner-view') !== -1, '含 inner-view', 'len=' + showViewSrc.length);
+const vbarRule = (html.match(/\.vbar\{[^}]*\}/) || [''])[0];
+ok('.vbar 使用深绿渐变 linear-gradient(122deg',
+  vbarRule.indexOf('linear-gradient(122deg') !== -1, '含 linear-gradient(122deg', 'len=' + vbarRule.length);
+const vsubCount = (html.match(/class="vsub"/g) || []).length;
+ok('四处 vsub 副标题', vsubCount === 4, '4 处', vsubCount);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
