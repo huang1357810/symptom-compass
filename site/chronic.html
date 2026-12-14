@@ -63,6 +63,11 @@
   .card h2{font-size:var(--fs-4); margin:0 0 var(--sp-3); display:flex; align-items:center; gap:8px}
   .card h2 .dot{width:7px; height:7px; border-radius:50%; background:var(--teal); flex:none}
   .card h2 .hint{margin-left:auto; font-size:var(--fs-2); color:var(--muted); font-weight:400}
+  .demo-bar{display:flex; align-items:center; gap:var(--sp-3); flex-wrap:wrap;
+    margin:var(--sp-3) 0 0; padding:var(--sp-3); border-radius:var(--r-1);
+    background:var(--amber-l); border:1px solid var(--amber);
+    font-size:var(--fs-3); color:var(--amber)}
+  .demo-bar .btn{margin-left:auto}
 
   .banners{display:flex; flex-direction:column; gap:var(--sp-3); margin-bottom:var(--sp-4)}
   .banner{
@@ -205,7 +210,7 @@
     </div>
     <div class="row">
       <button class="btn primary" id="saveProfile" type="button">保存档案</button>
-      <button class="btn ghost small" id="sampleBtn" type="button">填入示例数据</button>
+      <button class="btn ghost small" id="sampleBtn" type="button">填入 13 天示例数据</button>
       <span class="note" id="profileSaved" style="display:none">已保存</span>
     </div>
   </section>
@@ -246,6 +251,10 @@
   <!-- 趋势 -->
   <section class="card card-sub" id="trendCard">
     <h2><i class="dot"></i>趋势<span class="hint">红色 = 需要关注</span></h2>
+    <div class="demo-bar hidden" id="demoBar">
+      <span>⚠ 当前曲线包含示例数据，仅用于演示</span>
+      <button type="button" class="btn ghost small" id="clearDemo">清除示例数据</button>
+    </div>
     <div class="row" style="margin:0 0 8px">
       <select id="trendMetric" style="max-width:170px">
         <option value="bp">血压</option>
@@ -739,7 +748,25 @@
     return [{ key: 'weight', label: '体重', color: '#7a5ac7', value: function (l) { return l.weight; }, unit: 'kg' }];
   }
 
+  /* 示例数据识别：新数据有 demo 字段，老数据靠 note 兜底 */
+  function demoDays(){
+    return Object.keys(state.logs).filter(function (d) {
+      var l = state.logs[d];
+      return l && (l.demo === true || l.note === '示例数据');
+    });
+  }
+  function updateDemoBar(){
+    var bar = $('demoBar');
+    if (!bar) return;
+    var n = demoDays().length;
+    bar.classList.toggle('hidden', n === 0);
+    if (n) bar.querySelector('span').textContent =
+      '⚠ 当前曲线包含 ' + n + ' 天示例数据，仅用于演示';
+  }
+
   function renderTrend() {
+    /* 放在开头：无数据时 renderTrend 会提前 return，仍要同步示例条 */
+    updateDemoBar();
     var metric = $('trendMetric').value;
     var days = parseInt($('trendRange').value, 10) || 14;
     var box = $('chartBox');
@@ -1093,7 +1120,11 @@
 
   /* ---------------- 示例数据 ---------------- */
   $('sampleBtn').addEventListener('click', function () {
-    if (Object.keys(state.logs).length && !confirm('已有记录，示例数据会覆盖同一天的记录，继续？')) return;
+    var hasLogs = Object.keys(state.logs).length > 0;
+    var ask = hasLogs
+      ? '已有记录，示例数据会覆盖同一天的记录，继续？'
+      : '将写入 13 天的演示用血压/血糖数据（不是你的真实记录），继续？';
+    if (!confirm(ask)) return;
     var today = todayStr();
     var demo = [
       { d: 13, sys: 156, dia: 96, g: 8.9, gt: 'fasting', w: 78.2, taken: true },
@@ -1113,7 +1144,7 @@
     demo.forEach(function (x) {
       state.logs[addDays(today, -x.d)] = {
         sys: x.sys, dia: x.dia, glucose: x.g, glucoseType: x.gt, weight: x.w,
-        taken: x.taken, symptom: '', note: '示例数据', ts: Date.now()
+        taken: x.taken, symptom: '', note: '示例数据', demo: true, ts: Date.now()
       };
     });
     if (!state.profile) {
@@ -1128,6 +1159,19 @@
     renderBanners();
     renderTrend();
     alert('已填入近 13 天示例数据，可在“设置”里清空。');
+  });
+
+  /* 一键清除示例数据（只删示例天，保留用户自己记录） */
+  var clearDemoBtn = $('clearDemo');
+  if (clearDemoBtn) clearDemoBtn.addEventListener('click', function () {
+    var days = demoDays();
+    if (!days.length) return;
+    if (!confirm('删除这 ' + days.length + ' 天示例数据？你自己的记录不受影响。')) return;
+    days.forEach(function (d) { delete state.logs[d]; });
+    save();
+    fillCheckin(todayStr());
+    renderBanners();
+    renderTrend();
   });
 
   /* ---------------- 启动 ---------------- */
