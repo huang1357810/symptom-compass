@@ -71,6 +71,18 @@ ok('fetchWeatherData 第三个参数 forceCoords',
 /* 7 旧文案消失 */
 ok('源码不再出现「请加上省份再试」', html.indexOf('请加上省份再试') === -1, '不存在', 'found');
 
+/* 8 记忆坐标 / 同省不弹选择 / 清空不隐藏整块 */
+ok('fetchWeatherData 使用 ENV_COORD_KEY 或 readCityCoord',
+  fetchSrc.indexOf('ENV_COORD_KEY') !== -1 || fetchSrc.indexOf('readCityCoord') !== -1,
+  '含其一', 'len=' + fetchSrc.length);
+ok('源码含 writeCityCoord', html.indexOf('writeCityCoord') !== -1, '存在', 'missing');
+ok('CN_AMBIG 判断带 Set(...).size >= 2',
+  /new Set\(CN_AMBIG\[rawNorm\]\.map\(o => o\[0\]\)\)\.size >= 2/.test(fetchSrc),
+  'Set 去重后 size>=2', 'not matched');
+const saveSrc = extractFn(html, 'saveEnvCity');
+ok('saveEnvCity 清空分支不再 box.hidden = true',
+  saveSrc.indexOf('box.hidden = true') === -1, '不存在 box.hidden = true', 'found');
+
 if (errors.length) {
   console.error('同名城市选省份校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
