@@ -345,6 +345,7 @@
   .link-clear{font-size:var(--fs-3); color:var(--teal-ink); background:none; border:none; padding:2px 0 0 2px; cursor:pointer; text-decoration:underline dotted}
   .link-clear.hidden{display:none}
   .all-symptoms{margin:var(--sp-5) 0 6px; border:1px solid var(--line-2); border-radius:var(--r-2); background:var(--paper); overflow:hidden}
+  .all-symptoms .search{margin:var(--sp-3) 0 var(--sp-4)}
   .all-symptoms > summary{
     padding:12px 16px; cursor:pointer; font-size:var(--fs-3); font-weight:600; color:var(--teal-ink);
     list-style:none; display:flex; align-items:center; gap:8px;
@@ -1176,7 +1177,7 @@
     </div>
 
         <div class="pager-nav" role="tablist" aria-label="选择输入方式">
-      <button type="button" class="pager-tab on" data-page="0" role="tab" aria-selected="true">说一句话 / 搜索</button>
+      <button type="button" class="pager-tab on" data-page="0" role="tab" aria-selected="true">说一句话</button>
       <button type="button" class="pager-tab" data-page="1" role="tab" aria-selected="false">点身体部位</button>
       <span class="pager-dots" aria-hidden="true"><i class="on"></i><i></i></span>
     </div>
@@ -1198,12 +1199,6 @@
       <div class="nlu-result hidden" id="nluResult" role="status" aria-live="polite"></div>
     </div>
 
-    <div class="search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
-      </svg>
-      <input id="search" type="text" autocomplete="off" placeholder="搜索症状，支持口语：闹肚子、心慌、嗓子疼">
-    </div>
 
     <div class="presets">
       <span class="lbl">快速开始：</span>
@@ -1214,7 +1209,13 @@
 
 
     <details class="all-symptoms" id="allSymptomsBox">
-      <summary id="allSymptomsSummary">全部症状（按系统分组）</summary>
+      <summary id="allSymptomsSummary">全部 90 个症状（可按名称搜索）</summary>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input id="search" type="text" autocomplete="off" placeholder="搜索症状，支持口语：闹肚子、心慌、嗓子疼">
+      </div>
       <div id="groups"></div>
     </details>
 

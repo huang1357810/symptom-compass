@@ -154,6 +154,16 @@ ok('未复用 .pager-tab（med-tab 存在、data-medtab 元素不含 pager-tab�
   'buttons=' + dmButtons.length + ' pagerReuse=' + dmButtons.filter(s => /pager-tab/.test(s)).length);
 ok('applyHashRoute 函数体含 setMedTab', ahrSrc.indexOf('setMedTab') !== -1, 'len=' + ahrSrc.length);
 
+/* 20 搜索框移入全部症状折叠区 */
+const allSymStart = html.indexOf('id="allSymptomsBox"');
+const allSymEnd = html.indexOf('</details>', allSymStart);
+const searchPos = html.indexOf('id="search"');
+ok('搜索框位于全部症状折叠区内',
+  allSymStart !== -1 && allSymEnd !== -1 && searchPos > allSymStart && searchPos < allSymEnd,
+  'search 在 allSymptomsBox 区间内', 'start=' + allSymStart + ' search=' + searchPos + ' end=' + allSymEnd);
+ok('页签文案不再包含「说一句话 / 搜索」',
+  html.indexOf('说一句话 / 搜索') === -1, '不存在', 'found');
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
