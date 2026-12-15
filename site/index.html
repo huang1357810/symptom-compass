@@ -1067,7 +1067,7 @@
       <h3>紧急情况</h3>
       <p>出现胸痛、呼吸困难、意识不清、抽搐、大出血、一侧肢体无力、说话不清等情况，请立即拨打 120 或前往急诊，不要等这里的分析结果。</p>
       <h3>你的数据在哪里</h3>
-      <p>症状、档案、时间轴、照片都只保存在你当前这台设备的浏览器里，不会上传服务器。<br>两个例外：<br>· 使用对话自查时，你输入的文字会发送给模型服务用于识别症状<br>· 使用 AI 识图时，照片经你勾选同意后才会发送给视觉模型<br>两者都不包含姓名、手机号等身份信息，也不保存到服务器。</p>
+      <p>症状、档案、时间轴、照片都只保存在你当前这台设备的浏览器里，不会上传服务器。<br>两个例外：<br>· 使用对话自查时，你输入的文字会发送给模型服务用于识别症状<br>· 开启 AI 识图后，照片会发送给视觉模型<br>两者都不包含姓名、手机号等身份信息，也不保存到服务器。</p>
       <h3>AI 在做什么</h3>
       <p>大模型只负责把你说的话转成症状、把照片转成外观描述；判断由本地规则完成。模型可能理解错，规则也可能不全面，结果仅供你参考。</p>
       <h3>用药信息</h3>
@@ -1669,7 +1669,7 @@
         <span class="vsub">症状时间轴与健康记录</span>
       </div>
     </div>
-  <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+  <div class="modal" id="profileModal" role="region" aria-labelledby="profileTitle">
     <div class="modal-card">
       <div class="sec-head">
         <h2 id="profileTitle">我的健康档案</h2>
@@ -7556,6 +7556,7 @@ function viewFromHash(){
   var raw = (typeof location !== 'undefined' && location.hash ? location.hash : '').replace(/^#\/?/, '');
   if (raw === 'triage') return 'view-triage';
   if (raw === 'med') return 'view-med';
+  if (raw === 'medask' || raw === 'medquery') return 'view-med';
   if (raw === 'skin') return 'view-skin';
   if (raw === 'profile') return 'view-profile';
   if (raw === 'home') return 'view-home';
@@ -7715,6 +7716,11 @@ function onPopState(ev){
     if (!v) v = viewFromHash();
     if (!v || !document.getElementById(v)) v = 'view-home';
     showView(v, { push: false });
+    if (v === 'view-med' && typeof setMedTab === 'function'){
+      var hh = (typeof location !== 'undefined' && location.hash) ? location.hash : '';
+      if (hh === '#/medask') setMedTab('ask');
+      else if (hh === '#/medquery') setMedTab('query');
+    }
   } catch (e) {}
 }
 /* ---- 前置使用须知：滚动到底才能确认；确认后写入 localStorage ---- */

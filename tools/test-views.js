@@ -183,6 +183,12 @@ ok('.vbar 使用深绿渐变 linear-gradient(122deg',
 const vsubCount = (html.match(/class="vsub"/g) || []).length;
 ok('四处 vsub 副标题', vsubCount === 4, '4 处', vsubCount);
 
+/* 23 后退恢复用药页签 / profileModal 改 region / 须知措辞 */
+const vfhSrc2 = extractFn(html, 'viewFromHash');
+ok('viewFromHash 含 medask 别名', vfhSrc2.indexOf('medask') !== -1, '含 medask', 'len=' + vfhSrc2.length);
+ok('profileModal 不再是 aria-modal 模态框', !/id="profileModal"[^>]*aria-modal/.test(html), '不匹配 aria-modal', 'matched');
+ok('须知不再写「照片经你勾选同意后才会发送」', html.indexOf('照片经你勾选同意后才会发送') === -1, '不存在', 'found');
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
