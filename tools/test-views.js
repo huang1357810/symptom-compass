@@ -189,6 +189,13 @@ ok('viewFromHash 含 medask 别名', vfhSrc2.indexOf('medask') !== -1, '含 meda
 ok('profileModal 不再是 aria-modal 模态框', !/id="profileModal"[^>]*aria-modal/.test(html), '不匹配 aria-modal', 'matched');
 ok('须知不再写「照片经你勾选同意后才会发送」', html.indexOf('照片经你勾选同意后才会发送') === -1, '不存在', 'found');
 
+/* 24 档案登录后可见：未登录只留标题与登录区 */
+ok('renderAccount 切换 body.ac-on', html.indexOf("classList.toggle('ac-on'") !== -1, "含 classList.toggle('ac-on'", 'missing');
+ok('存在登录提示条 #profileGate', html.indexOf('id="profileGate"') !== -1, '存在', 'missing');
+ok('CSS 含 body:not(.ac-on)', html.indexOf('body:not(.ac-on)') !== -1, '存在', 'missing');
+const gateHideRule = (html.match(/body:not\(\.ac-on\)[\s\S]*?\{display:none\}/) || [''])[0];
+ok('隐藏块不含 .profile-tools', gateHideRule.indexOf('.profile-tools') === -1, '不含 .profile-tools', 'len=' + gateHideRule.length);
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);

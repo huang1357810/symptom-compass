@@ -528,6 +528,17 @@
   .setting-row input{width:16px; height:16px; accent-color:var(--teal)}
 
   .account{border:1px solid var(--line-2); border-radius:var(--r-2); padding:12px 16px; margin:0 0 var(--sp-5); background:#F6F8F5}
+  /* 未登录：隐藏档案内容，只留标题与登录区 */
+  body:not(.ac-on) #profileStats,
+  body:not(.ac-on) #view-profile .timeline,
+  body:not(.ac-on) #view-profile #profileList,
+  body:not(.ac-on) #view-profile #fbHistory,
+  body:not(.ac-on) #view-profile .modal-card > p.hint:last-child{display:none}
+
+  .profile-gate{margin:var(--sp-3) 0 var(--sp-4); padding:8px 12px;
+    border-radius:var(--r-1); background:var(--teal-l); color:var(--teal-ink);
+    font-size:var(--fs-3); line-height:1.7}
+  body.ac-on .profile-gate{display:none}
   .ac-head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:6px}
   .ac-head b{font-size:var(--fs-3); color:var(--ink)}
   .ac-head span{font-size:var(--fs-3); color:var(--muted)}
@@ -1676,6 +1687,7 @@
         <span class="spacer"></span>
         <button class="btn ghost hidden" id="profileClose" type="button" style="padding:8px 14px; font-size:13px">关闭</button>
       </div>
+      <p class="profile-gate" id="profileGate">我的档案需要登录后查看。登录时会把本机已有的记录合并进来，不会丢。</p>
       <p class="hint" id="profileStats" style="margin-top:10px"></p>
       <div class="timeline">
         <div class="tl-head">
@@ -1705,7 +1717,7 @@
 
       <!-- 匿名账号（可选）：不收集手机号、邮箱、真实姓名 -->
       <div class="account" id="accountBox">
-        <div class="ac-head"><b>匿名账号（可选）</b><span id="acState">游客模式</span></div>
+        <div class="ac-head"><b>登录 / 注册</b><span id="acState">游客模式</span></div>
 
         <div id="acGuest">
           <p class="hint">本账号为匿名标识，不收集手机号、邮箱、真实姓名；请勿在用户名中填写个人信息。</p>
@@ -5633,6 +5645,7 @@ function renderAccount(){
   member.classList.toggle('hidden', !on);
   if (state) state.textContent = on ? '已登录（匿名）' : '游客模式';
   if (name && on) name.textContent = accountMe.username || '';
+  if (document.body && document.body.classList) document.body.classList.toggle('ac-on', on);
 }
 
 async function acFetch(path, body, method){
@@ -5671,12 +5684,12 @@ function acCreds(){
 }
 
 async function acRegister(){
-  const c = acCreds();
-  if (c.error){ acMsg(c.error, 'err'); return; }
-  const agree = document.getElementById('acAgree');
-  if (!agree || !agree.checked){ acMsg('请先勾选同意匿名账号与反馈存储说明', 'err'); return; }
-  acMsg('注册中…');
   try {
+    const c = acCreds();
+    if (c.error){ acMsg(c.error, 'err'); return; }
+    const agree = document.getElementById('acAgree');
+    if (!agree || !agree.checked){ acMsg('请先勾选同意匿名账号与反馈存储说明', 'err'); return; }
+    acMsg('注册中…');
     const r = await acFetch('/register', { username: c.username, password: c.password, agree: true });
     if (!r.ok){ acMsg(r.data.error || '注册失败', 'err'); return; }
     accountMe = { userId: r.data.userId, username: r.data.username };
@@ -5693,10 +5706,10 @@ async function acRegister(){
 }
 
 async function acLogin(){
-  const c = acCreds();
-  if (c.error){ acMsg(c.error, 'err'); return; }
-  acMsg('登录中…');
   try {
+    const c = acCreds();
+    if (c.error){ acMsg(c.error, 'err'); return; }
+    acMsg('登录中…');
     const r = await acFetch('/login', { username: c.username, password: c.password });
     if (!r.ok){ acMsg(r.data.error || '用户名或密码错误', 'err'); return; }
     accountMe = { userId: r.data.userId, username: r.data.username };
@@ -5704,7 +5717,7 @@ async function acLogin(){
     await mergeLocalTimeline();
     acMsg('已登录', 'ok');
   } catch (e) {
-    acMsg('网络不可用，游客模式不受影响', 'err');
+    acMsg('网络不可用：账号功能需要线上后端，游客模式不受影响', 'err');
   }
 }
 
