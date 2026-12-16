@@ -68,6 +68,27 @@ ok('连线 source/target 均存在于节点', g.links.every(l => names.indexOf(l
 /* 7 静态：index.html 不再出现 rel3d */
 ok("index.html 不再出现 'rel3d'", html.indexOf('rel3d') === -1, '不存在 rel3d', 'found');
 
+/* 8 本地 ECharts + 返回视图重建 */
+function extractFn(src, name) {
+  const s = src.indexOf('function ' + name + '(');
+  if (s < 0) return '';
+  const i = src.indexOf('{', s);
+  let d = 0;
+  for (let j = i; j < src.length; j++) {
+    if (src[j] === '{') d++;
+    else if (src[j] === '}') { d--; if (d === 0) return src.slice(s, j + 1); }
+  }
+  return '';
+}
+ok('ECharts 使用本地 ./echarts.min.js 且不含 CDN',
+  html.indexOf('src="./echarts.min.js"') !== -1 && html.indexOf('cdn.jsdelivr') === -1,
+  '本地引用、无 cdn.jsdelivr', 'srcLocal=' + (html.indexOf('src="./echarts.min.js"') !== -1) + ' cdn=' + (html.indexOf('cdn.jsdelivr') !== -1));
+ok('出现 relLastMount（返回视图重建）', html.indexOf('relLastMount') !== -1, '存在', 'missing');
+const viewChangeSrc = extractFn(html, 'relGraphViewChange');
+ok('relGraphViewChange 含 relGraphDispose 与 relGraphMount',
+  viewChangeSrc.indexOf('relGraphDispose') !== -1 && viewChangeSrc.indexOf('relGraphMount') !== -1,
+  '两者都有', 'len=' + viewChangeSrc.length);
+
 if (errors.length) {
   console.error('关系图数据校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);

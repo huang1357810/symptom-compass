@@ -1750,7 +1750,7 @@
   </footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script src="./echarts.min.js"></script>
 <script>
 
 /* 内容版本与接口地址（可被 config.js 覆盖；未配置时走同源） */
@@ -7850,6 +7850,7 @@ function relGraphData(results, flags, SYMPTOMS){
 }
 
 var relChart = null;
+var relLastMount = null;   /* 记住上一次的入参，供返回视图时重建 */
 var relGraphBound = false;
 var REL_CATS = [
   { name: '症状',     itemStyle: { color: '#4C8BF5' } },
@@ -7878,12 +7879,12 @@ function relGraphMount(results, flags, SYMPTOMS){
   var r0 = results && results[0];
   var ec = (typeof echarts !== 'undefined') ? echarts : ((typeof window !== 'undefined') ? window.echarts : null);
   var ok = r0 && r0.degraded !== true && Array.isArray(r0.matched) && r0.matched.length >= 2 && ec;
-  if (!ok){ wrap.classList.add('hidden'); relGraphDispose(); return; }
+  if (!ok){ relLastMount = null; wrap.classList.add('hidden'); relGraphDispose(); return; }
 
   wrap.classList.remove('hidden');
   relGraphDispose();
   var data = relGraphData(results, flags, SYMPTOMS);
-  if (!data.nodes.length){ wrap.classList.add('hidden'); return; }
+  if (!data.nodes.length){ relLastMount = null; wrap.classList.add('hidden'); return; }
 
   relChart = ec.init(el, null, { renderer: 'canvas' });
 
@@ -7950,6 +7951,7 @@ function relGraphMount(results, flags, SYMPTOMS){
   };
   relChart.setOption(option);
   relGraphBind();
+  relLastMount = { results: results, flags: flags, SYMPTOMS: SYMPTOMS };
 }
 
 function relGraphBind(){
@@ -7973,7 +7975,11 @@ function relGraphBind(){
 }
 
 function relGraphViewChange(viewId){
-  if (viewId !== 'view-triage') relGraphDispose();
+  if (viewId !== 'view-triage'){
+    relGraphDispose();
+  } else if (relLastMount && !relChart){
+    relGraphMount(relLastMount.results, relLastMount.flags, relLastMount.SYMPTOMS);
+  }
 }
 
 if (typeof module !== 'undefined' && module.exports){
