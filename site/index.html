@@ -7852,6 +7852,7 @@ function relGraphData(results, flags, SYMPTOMS){
 var relChart = null;
 var relLastMount = null;   /* 记住上一次的入参，供返回视图时重建 */
 var relGraphBound = false;
+var relGraphRO = null;
 var REL_CATS = [
   { name: '症状',     itemStyle: { color: '#4C8BF5' } },
   { name: '可能方向', itemStyle: { color: '#2BA471' } },
@@ -7972,6 +7973,12 @@ function relGraphBind(){
   if (typeof window !== 'undefined' && window.addEventListener){
     window.addEventListener('resize', function(){ if (relChart){ try { relChart.resize(); } catch (e) {} } });
   }
+  if (el && typeof ResizeObserver !== 'undefined'){
+    relGraphRO = new ResizeObserver(function(){
+      if (relChart){ try { relChart.resize(); } catch (e) {} }
+    });
+    relGraphRO.observe(el);
+  }
 }
 
 function relGraphViewChange(viewId){
@@ -7979,6 +7986,8 @@ function relGraphViewChange(viewId){
     relGraphDispose();
   } else if (relLastMount && !relChart){
     relGraphMount(relLastMount.results, relLastMount.flags, relLastMount.SYMPTOMS);
+  } else if (relChart){
+    try { relChart.resize(); } catch (e) {}
   }
 }
 

@@ -89,6 +89,14 @@ ok('relGraphViewChange 含 relGraphDispose 与 relGraphMount',
   viewChangeSrc.indexOf('relGraphDispose') !== -1 && viewChangeSrc.indexOf('relGraphMount') !== -1,
   '两者都有', 'len=' + viewChangeSrc.length);
 
+/* 9 视图显示后自动 resize（#s= 分享链接窄条修复） */
+ok('relGraphViewChange 含 relChart.resize()',
+  viewChangeSrc.indexOf('relChart.resize()') !== -1, '含 relChart.resize()', 'len=' + viewChangeSrc.length);
+const bindSrc = extractFn(html, 'relGraphBind');
+ok('relGraphBind 含 ResizeObserver 与 .observe(el)',
+  bindSrc.indexOf('ResizeObserver') !== -1 && bindSrc.indexOf('.observe(el)') !== -1,
+  '两者都出现', 'len=' + bindSrc.length);
+
 if (errors.length) {
   console.error('关系图数据校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
