@@ -7849,10 +7849,59 @@ function relGraphData(results, flags, SYMPTOMS){
   return { nodes: nodes, links: links };
 }
 
+/* 按分类分区的固定坐标：症状底部一排、可能方向中上、建议左侧一列、警示右侧一列 */
+function relGraphPlace(nodes, W, H){
+  if (!Array.isArray(nodes) || !nodes.length) return nodes;
+  W = W || 600; H = H || 400;
+  var g = { 0: [], 1: [], 2: [], 3: [] }, i, t;
+  nodes.forEach(function (n){ (g[n.category] || (g[n.category] = [])).push(n); });
+
+  /* 可能方向（1）：中上部，横向展开 */
+  var gy = Math.max(96, H * 0.34);
+  g[1].forEach(function (n, k){
+    t = g[1].length === 1 ? 0.5 : k / (g[1].length - 1);
+    n.x = W * 0.32 + W * 0.36 * t;
+    n.y = gy;
+  });
+
+  /* 症状（0）：底部一排 */
+  g[0].forEach(function (n, k){
+    t = g[0].length === 1 ? 0.5 : k / (g[0].length - 1);
+    n.x = 64 + (W - 128) * t;
+    n.y = Math.max(200, H - 76);
+  });
+
+  /* 居家建议（2）：左侧一列 */
+  g[2].forEach(function (n, k){
+    t = g[2].length === 1 ? 0.5 : k / (g[2].length - 1);
+    n.x = 64;
+    n.y = H * 0.24 + H * 0.28 * t;
+  });
+
+  /* 就医警示（3）：右侧一列 */
+  g[3].forEach(function (n, k){
+    t = g[3].length === 1 ? 0.5 : k / (g[3].length - 1);
+    n.x = W - 64;
+    n.y = H * 0.24 + H * 0.28 * t;
+  });
+
+  return nodes;
+}
+
+function relGraphNodeItem(n){
+  return {
+    name: n.name, value: n.value, category: n.category, desc: n.desc,
+    x: n.x, y: n.y,
+    symbol: n.category === 1 ? 'roundRect' : 'circle',
+    symbolSize: n.category === 1 ? [relSize(n.value) * 1.6, relSize(n.value)] : relSize(n.value)
+  };
+}
+
 var relChart = null;
 var relLastMount = null;   /* 记住上一次的入参，供返回视图时重建 */
 var relGraphBound = false;
 var relGraphRO = null;
+var relGraphNodes = null;
 var REL_CATS = [
   { name: '症状',     itemStyle: { color: '#4C8BF5' } },
   { name: '可能方向', itemStyle: { color: '#2BA471' } },
@@ -7889,6 +7938,10 @@ function relGraphMount(results, flags, SYMPTOMS){
 
   relChart = ec.init(el, null, { renderer: 'canvas' });
 
+  var _w = el.clientWidth || 600, _h = el.clientHeight || 400;
+  relGraphPlace(data.nodes, _w, _h);
+  relGraphNodes = data.nodes;
+
   var option = {
     tooltip: {
       trigger: 'item', confine: true,
@@ -7915,7 +7968,7 @@ function relGraphMount(results, flags, SYMPTOMS){
     },
     series: [{
       type: 'graph',
-      layout: 'force',
+      layout: 'none',
       roam: true,
       draggable: true,
       zoomOnMouseWheel: false,
@@ -7925,17 +7978,11 @@ function relGraphMount(results, flags, SYMPTOMS){
       edgeSymbolSize: 8,
       label: { show: true, position: 'bottom', distance: 6, fontSize: 12, color: '#333' },
       labelLayout: { hideOverlap: true },
-      force: { repulsion: 400, edgeLength: [100, 200], gravity: 0.08, friction: 0.6, layoutAnimation: true },
+
       emphasis: { focus: 'adjacency' },
       blur: { itemStyle: { opacity: 0.15 }, lineStyle: { opacity: 0.15 }, label: { opacity: 0.15 } },
       animationDuration: 800, animationEasing: 'cubicOut',
-      data: data.nodes.map(function (n){
-        return {
-          name: n.name, value: n.value, category: n.category, desc: n.desc,
-          symbol: n.category === 1 ? 'roundRect' : 'circle',
-          symbolSize: n.category === 1 ? [relSize(n.value) * 1.6, relSize(n.value)] : relSize(n.value)
-        };
-      }),
+      data: data.nodes.map(relGraphNodeItem),
       links: data.links.map(function (l){
         var st = REL_LINE[l.type] || REL_LINE.advice;
         return {
@@ -7955,6 +8002,16 @@ function relGraphMount(results, flags, SYMPTOMS){
   relLastMount = { results: results, flags: flags, SYMPTOMS: SYMPTOMS };
 }
 
+function relGraphRelayout(){
+  if (!relChart) return;
+  var el = document.getElementById('relgraph');
+  if (!el) return;
+  var W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  relGraphPlace(relGraphNodes, W, H);
+  relChart.setOption({ series: [{ data: relGraphNodes.map(relGraphNodeItem) }] });
+}
+
 function relGraphBind(){
   if (relGraphBound) return;
   relGraphBound = true;
@@ -7971,11 +8028,11 @@ function relGraphBind(){
   if (zin) zin.addEventListener('click', function(){ if (relChart) relChart.dispatchAction({ type: 'graphRoam', zoom: 1.15 }); });
   if (zout) zout.addEventListener('click', function(){ if (relChart) relChart.dispatchAction({ type: 'graphRoam', zoom: 0.87 }); });
   if (typeof window !== 'undefined' && window.addEventListener){
-    window.addEventListener('resize', function(){ if (relChart){ try { relChart.resize(); } catch (e) {} } });
+    window.addEventListener('resize', function(){ if (relChart){ try { relChart.resize(); } catch (e) {} relGraphRelayout(); } });
   }
   if (el && typeof ResizeObserver !== 'undefined'){
     relGraphRO = new ResizeObserver(function(){
-      if (relChart){ try { relChart.resize(); } catch (e) {} }
+      if (relChart){ try { relChart.resize(); } catch (e) {} relGraphRelayout(); }
     });
     relGraphRO.observe(el);
   }
@@ -7988,11 +8045,12 @@ function relGraphViewChange(viewId){
     relGraphMount(relLastMount.results, relLastMount.flags, relLastMount.SYMPTOMS);
   } else if (relChart){
     try { relChart.resize(); } catch (e) {}
+    relGraphRelayout();
   }
 }
 
 if (typeof module !== 'undefined' && module.exports){
-  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml, medAskRequest, medAskHtml, MED_ASK_SYSTEM, relGraphData };
+  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml, medAskRequest, medAskHtml, MED_ASK_SYSTEM, relGraphData, relGraphPlace };
 }
 /* =========================================================
    对话式自查（Agent v1）

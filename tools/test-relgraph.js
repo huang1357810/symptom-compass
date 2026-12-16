@@ -15,8 +15,9 @@ if (!m) { console.error('未找到主 script 块'); process.exit(1); }
 
 const sandbox = {}; sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(m[1] + '\n;globalThis.__o={relGraphData};', sandbox, { timeout: 10000 });
+vm.runInContext(m[1] + '\n;globalThis.__o={relGraphData,relGraphPlace};', sandbox, { timeout: 10000 });
 const relGraphData = sandbox.__o.relGraphData;
+const relGraphPlace = sandbox.__o.relGraphPlace;
 
 let total = 0; const errors = [];
 const ok = (name, cond, expected, actual) => { total++; if (!cond) errors.push(name + '：期望 ' + expected + '，实际 ' + actual); };
@@ -96,6 +97,21 @@ const bindSrc = extractFn(html, 'relGraphBind');
 ok('relGraphBind 含 ResizeObserver 与 .observe(el)',
   bindSrc.indexOf('ResizeObserver') !== -1 && bindSrc.indexOf('.observe(el)') !== -1,
   '两者都出现', 'len=' + bindSrc.length);
+
+/* 10 按分类分区的固定布局 */
+const placed = relGraphPlace(g.nodes.map(n => Object.assign({}, n)), 800, 400);
+const byCat = c => placed.filter(n => n.category === c);
+const c0 = byCat(0), c1 = byCat(1), c2 = byCat(2), c3 = byCat(3);
+const minY = arr => Math.min.apply(null, arr.map(n => n.y));
+const maxY = arr => Math.max.apply(null, arr.map(n => n.y));
+const minX = arr => Math.min.apply(null, arr.map(n => n.x));
+const maxX = arr => Math.max.apply(null, arr.map(n => n.x));
+ok('症状(cat0) 在可能方向(cat1) 下方',
+  !!c0.length && !!c1.length && minY(c0) > maxY(c1), 'minY(c0)>maxY(c1)', minY(c0) + ' / ' + maxY(c1));
+ok('居家建议(cat2) 在可能方向(cat1) 左侧',
+  !!c2.length && !!c1.length && maxX(c2) < minX(c1), 'maxX(c2)<minX(c1)', maxX(c2) + ' / ' + minX(c1));
+ok('就医警示(cat3) 在可能方向(cat1) 右侧',
+  !!c3.length && !!c1.length && minX(c3) > maxX(c1), 'minX(c3)>maxX(c1)', minX(c3) + ' / ' + maxX(c1));
 
 if (errors.length) {
   console.error('关系图数据校验失败：\n  ' + errors.join('\n  '));
