@@ -646,25 +646,16 @@
   .chev{width:17px; height:17px; color:var(--muted-2); transition:transform .2s}
   .cond[open] .chev{transform:rotate(180deg)}
 
-  /* 结果页关联 3D 图（Canvas 2D 手写投影） */
-  .rel3d{position:relative; margin:4px 0 16px; border-radius:var(--r-2);
+  /* 结果页关系图（ECharts 力导向） */
+  .relgraph-wrap{margin:4px 0 16px}
+  .relgraph{position:relative; border-radius:var(--r-2); overflow:hidden;
     background:radial-gradient(120% 120% at 50% 30%, #EAF1EE, #DDE8E3 70%);
-    overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6px 0 22px}
-  .rel3d canvas{display:block; width:100%; max-width:560px; height:auto;
-    aspect-ratio:360 / 320; touch-action:none}
-  .rel3d-legend{display:flex; align-items:center; justify-content:center; gap:6px;
-    margin:0; font-size:var(--fs-3); color:var(--muted)}
-  .rel3d-legend i{width:7px; height:7px; border-radius:50%; display:inline-block}
-  .lg-sym{background:#0B4F47; margin-left:8px}
-  .lg-adv{background:#8A5638; margin-left:8px}
-  .rel3d-z{width:24px; height:24px; padding:0; border:1px solid var(--line-2);
-    border-radius:50%; background:var(--paper); color:var(--ink-2);
-    font-size:var(--fs-3); line-height:1; cursor:pointer}
-  .rel3d-z:hover{background:#EFF4F0}
-  .rel3d-hint{position:absolute; left:0; right:0; bottom:5px; margin:0;
-    text-align:center; font-size:11px; color:var(--muted); opacity:.75;
-    pointer-events:none; transition:opacity .4s}
-  .rel3d-hint.gone{opacity:0}
+    width:100%; height:clamp(300px, 52vh, 440px)}
+  .relgraph-tools{display:flex; align-items:center; gap:8px; margin-top:8px}
+  .relgraph-z{width:24px; height:24px; padding:0; border:1px solid var(--line-2);
+    border-radius:50%; background:var(--paper); color:var(--ink-2); font-size:var(--fs-3); cursor:pointer}
+  .relgraph-z:hover{background:#EFF4F0}
+  .relgraph-hint{font-size:var(--fs-3); color:var(--muted)}
 
   .cbody{padding:16px; border-top:1px solid var(--line-3)}
   .cbody .sum{font-size:var(--fs-4); color:var(--ink-2); margin-bottom:var(--sp-4); line-height:1.7}
@@ -799,7 +790,7 @@
     .bar,.chev{display:none}
     a{color:inherit; text-decoration:none}
     .report-skin{background:#fff !important; border:1px dashed #999 !important; break-inside:avoid}
-    .rel3d{display:none !important}
+    .relgraph-wrap{display:none !important}
   }
 
   /* ---------- 结果反馈 ---------- */
@@ -1503,14 +1494,13 @@
 
     <div id="urgent"></div>
 
-    <div class="rel3d hidden" id="rel3d">
-      <canvas id="rel3dCanvas" role="img" aria-label="症状与可能方向的关联示意，可拖动旋转"></canvas>
-      <p class="rel3d-legend">
-        <i class="lg-sym"></i>症状<i class="lg-adv"></i>建议与就医
-        <button type="button" class="rel3d-z" id="rel3dZoomIn" aria-label="放大">＋</button>
-        <button type="button" class="rel3d-z" id="rel3dZoomOut" aria-label="缩小">－</button>
-      </p>
-      <p class="rel3d-hint" id="rel3dHint">拖动旋转 · 双指缩放</p>
+    <div class="relgraph-wrap hidden" id="relgraphWrap">
+      <div class="relgraph" id="relgraph" role="img" aria-label="症状与可能方向的关系图"></div>
+      <div class="relgraph-tools">
+        <button type="button" class="relgraph-z" id="relgraphZoomIn" aria-label="放大">＋</button>
+        <button type="button" class="relgraph-z" id="relgraphZoomOut" aria-label="缩小">－</button>
+        <span class="relgraph-hint">拖动节点 · Ctrl+滚轮缩放 · 双指缩放</span>
+      </div>
     </div>
 
     <div id="analysisFour"></div>
@@ -1760,6 +1750,7 @@
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 <script>
 
 /* 内容版本与接口地址（可被 config.js 覆盖；未配置时走同源） */
@@ -6960,7 +6951,7 @@ async function showResults(){
     var _nt = document.getElementById('notice'); if (_nt) _nt.classList.add('hidden');
     document.getElementById('triage').classList.add('hidden');
     document.getElementById('results').classList.remove('hidden');
-    try { if (typeof rel3dMount === 'function') rel3dMount(results, SYMPTOMS); } catch (e) {}
+    try { if (typeof relGraphMount === 'function') relGraphMount(results, flags, SYMPTOMS); } catch (e) {}
   });
   staggerBlocks(document.getElementById('results'));
 
@@ -7651,7 +7642,7 @@ function showView(id, opts){
       if (target && !prefersReducedMotion()) {
         try { target.classList.remove('stage-fade'); void target.offsetWidth; target.classList.add('stage-fade'); } catch (e) {}
       }
-      try { if (typeof rel3dViewChange === 'function') rel3dViewChange(id); } catch (e) {}
+      try { if (typeof relGraphViewChange === 'function') relGraphViewChange(id); } catch (e) {}
     } catch (e) {}
   });
 }
@@ -7777,430 +7768,216 @@ if (typeof window !== 'undefined' && window.addEventListener){
   window.addEventListener('popstate', onPopState);
 }
 
-/* REL3D-START：结果页关联 3D 图（Canvas 2D 手写投影，零依赖、确定性、不使用随机数） */
-function rel3dTruncateName(name){
-  var s = String(name == null ? '' : name);
-  /* 先取主名，丢掉「 / 别名」 */
-  s = s.split(/\s*[\/／]\s*/)[0];
-  /* 去掉括号补充，如「肺结核（需排查）」→「肺结核」 */
-  s = s.replace(/[（(][^）)]*[）)]/g, '').trim();
-  return s.length > 6 ? s.slice(0, 6) + '…' : s;
-}
-function rel3dClampAngX(v){
-  return Math.max(-1.5, Math.min(1.5, v));
-}
-function rel3dBuildNodes(results, SYMPTOMS){
-  var r0 = (results && results[0]) ? results[0] : null;
-  if (!r0 || !SYMPTOMS) return { center: { label: '', x: 0, y: 0, z: 0 }, inner: [], outer: [] };
-  var sym = r0.symptoms || {};
-  var matched = Array.isArray(r0.matched) ? r0.matched.slice() : [];
-  matched.sort(function(a, b){ return (sym[b] || 0) - (sym[a] || 0); });
-  var innerIds = matched.slice(0, 6);
-  /* 球面均布（Fibonacci 黄金角），坐标确定，同输入结果完全一致 */
-  function sphere(n, R, i){
-    var t = (i + 0.5) / n;
-    var phi = Math.acos(1 - 2 * t);
-    var theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    return {
-      x: R * Math.sin(phi) * Math.cos(theta),
-      y: R * Math.cos(phi),
-      z: R * Math.sin(phi) * Math.sin(theta)
-    };
-  }
-  /* 内层：命中的症状，R=100 */
-  var inner = innerIds.map(function(sid, i){
-    var p = sphere(innerIds.length, 100, i);
-    return {
-      layer: 'inner', kind: 'symptom', sid: sid,
-      label: (SYMPTOMS[sid] && SYMPTOMS[sid].label) || sid,
-      weight: sym[sid] || 0, x: p.x, y: p.y, z: p.z
-    };
-  });
-  /* 外层：建议 / 科室 / 就医时机，R=152；均来自 results[0]，不编造文案 */
-  function clip(s, n){
+/* 结果页关系图（ECharts 力导向，数据来自 showResults 的 results/flags） */
+function relGraphData(results, flags, SYMPTOMS){
+  var list = Array.isArray(results) ? results : [];
+  var r0 = list[0];
+  if (!r0) return { nodes: [], links: [] };
+  var clampVal = function (x){ return Math.max(1, Math.min(10, Math.round((Number(x) || 0) * 10) || 1)); };
+  var clip = function (s, n){
     s = String(s || '').trim();
     var m = s.split(/[、，,。；;：:]/)[0].trim();
     if (!m) m = s;
     return m.length > n ? m.slice(0, n) + '…' : m;
-  }
-  var care = Array.isArray(r0.care) ? r0.care : [];
-  var dept = typeof r0.dept === 'string' ? r0.dept : '';
-  var see = typeof r0.see === 'string' ? r0.see : '';
-  var outerEntries = [];
-  care.slice(0, 3).forEach(function(t){ outerEntries.push({ kind: 'care', label: clip(t, 8) }); });
-  if (dept) outerEntries.push({ kind: 'dept', label: clip(dept, 8) });
-  if (see) outerEntries.push({ kind: 'see', label: clip(see, 8) });
-  if (!outerEntries.length){
-    /* 兜底：该病常见但未提及的症状（云端结果可能不带 care/dept/see） */
-    var inSet = {};
-    matched.forEach(function(id){ inSet[id] = 1; });
-    var outerIds = Object.keys(sym).filter(function(id){ return !inSet[id]; })
-      .sort(function(a, b){ return (sym[b] || 0) - (sym[a] || 0); })
-      .slice(0, 5);
-    outerEntries = outerIds.map(function(sid){
-      return { kind: 'symptom', sid: sid, label: (SYMPTOMS[sid] && SYMPTOMS[sid].label) || sid, weight: sym[sid] || 0 };
-    });
-  }
-  var outer = outerEntries.map(function(e, i){
-    var p = sphere(outerEntries.length, 152, i);
-    return {
-      layer: 'outer', kind: e.kind, sid: e.sid, label: e.label,
-      weight: e.weight || 0, x: p.x, y: p.y, z: p.z
-    };
-  });
-  return {
-    center: { label: r0.name || '', x: 0, y: 0, z: 0 },
-    inner: inner,
-    outer: outer
   };
-}
 
-var rel3d = {
-  el: null, canvas: null, ctx: null, dpr: 1,
-  nodes: null, angX: -0.25, angY: 0.5, zoom: 1,
-  dragging: false, lastX: 0, lastY: 0, velX: 0, velY: 0,
-  rAF: 0, needsDraw: true, lastInteract: 0, hintTimer: 0, hintGone: false,
-  bound: false, reduced: false, mounted: false, running: false,
-  autoTick: 0, pointers: {}, pinch: null, w: 0, h: 0
-};
-
-function rel3dAlphaFrom(s, sMin, sMax){
-  var span = (sMax - sMin) || 1;
-  var t = Math.max(0, Math.min(1, (s - sMin) / span));
-  return 0.35 + 0.65 * t;
-}
-/* 颜色插值：t 为深度归一化（0 最远 / 1 最近） */
-function rel3dMixHex(a, b, t){
-  function hex(h){ return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
-  var A = hex(a), B = hex(b);
-  t = Math.max(0, Math.min(1, t));
-  return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * t) + ',' +
-                  Math.round(A[1] + (B[1] - A[1]) * t) + ',' +
-                  Math.round(A[2] + (B[2] - A[2]) * t) + ')';
-}
-function rel3dClampZoom(z){ return Math.max(0.7, Math.min(1.6, z)); }
-
-/* 按 canvas 实际 CSS 尺寸设置位图，再用 ctx.scale 把绘图坐标系保持在 360×320 */
-function rel3dResize(){
-  var c = rel3d.canvas, ctx = rel3d.ctx;
-  if (!c || !ctx) return false;
-  var w = c.clientWidth, h = c.clientHeight;
-  if (!w || !h) return false;
-  if (w === rel3d.w && h === rel3d.h) return false;
-  rel3d.w = w; rel3d.h = h;
-  var dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  rel3d.dpr = dpr;
-  c.width = Math.round(w * dpr);
-  c.height = Math.round(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  var k = w / 360;
-  ctx.scale(k, k);
-  rel3d.needsDraw = true;
-  return true;
-}
-
-function rel3dDraw(){
-  var ctx = rel3d.ctx, nodes = rel3d.nodes;
-  if (!ctx || !nodes) return;
-  if (!rel3d.w) rel3dResize();
-  if (!rel3d.w) return;
-  var W = 360, H = 320, CXP = 180, CYP = 160, FOV = 620;
-  var zm = rel3d.zoom || 1;
-  ctx.clearRect(0, 0, W, H);
-  var ax = rel3d.angX, ay = rel3d.angY;
-  var cosY = Math.cos(ay), sinY = Math.sin(ay), cosX = Math.cos(ax), sinX = Math.sin(ax);
-  function proj(n){
-    var x1 = n.x * cosY - n.z * sinY;
-    var z1 = n.x * sinY + n.z * cosY;
-    var y1 = n.y * cosX - z1 * sinX;
-    var z2 = n.y * sinX + z1 * cosX;
-    var s = FOV / (FOV + z2 + 220);
-    return { x: CXP + x1 * s * zm, y: CYP + y1 * s * zm, z2: z2, s: s };
-  }
-  function isAdv(n){ return n.kind && n.kind !== 'symptom'; }
-  function lineColor(n, t){ return isAdv(n) ? rel3dMixHex('#DCCFC2', '#8A5638', t) : rel3dMixHex('#C3D3CF', '#0B4F47', t); }
-  function textColor(n, t){ return isAdv(n) ? rel3dMixHex('#D2C4B6', '#8A5638', t) : rel3dMixHex('#AFC3BE', '#0B4F47', t); }
-  var cp = proj(nodes.center);
-  var all = nodes.inner.concat(nodes.outer);
-  var sMin = Infinity, sMax = -Infinity;
-  all.forEach(function(n){ n._p = proj(n); if (n._p.s < sMin) sMin = n._p.s; if (n._p.s > sMax) sMax = n._p.s; });
-  if (!isFinite(sMin) || !isFinite(sMax)) { sMin = 0.6; sMax = 0.9; }
-  var sorted = all.slice().sort(function(a, b){ return b._p.z2 - a._p.z2; });
-
-  /* 1. 连线（远→近，颜色随深度插值） */
-  sorted.forEach(function(n){
-    var p = n._p, inner = n.layer === 'inner';
-    var t = Math.max(0, Math.min(1, (p.s - sMin) / ((sMax - sMin) || 1)));
-    ctx.beginPath();
-    ctx.moveTo(cp.x, cp.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.lineWidth = Math.max(0.4, (0.5 + 1.9 * t) * zm);
-    ctx.globalAlpha = 0.18 + 0.5 * t;
-    ctx.strokeStyle = lineColor(n, t);
-    ctx.setLineDash(inner ? [] : [3, 3]);
-    ctx.stroke();
-  });
-  ctx.setLineDash([]);
-
-  /* 2. 节点圆点（颜色与对应连线一致） */
-  sorted.forEach(function(n){
-    var p = n._p;
-    var t = Math.max(0, Math.min(1, (p.s - sMin) / ((sMax - sMin) || 1)));
-    ctx.beginPath();
-    ctx.globalAlpha = rel3dAlphaFrom(p.s, sMin, sMax);
-    ctx.fillStyle = lineColor(n, t);
-    ctx.arc(p.x, p.y, Math.max(0.6, (2.2 + 1.6 * t) * p.s * zm), 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  /* 3. 文字（一律水平，颜色随深度插值） */
-  ctx.textBaseline = 'middle';
-  sorted.forEach(function(n){
-    var p = n._p, inner = n.layer === 'inner';
-    var t = Math.max(0, Math.min(1, (p.s - sMin) / ((sMax - sMin) || 1)));
-    ctx.globalAlpha = rel3dAlphaFrom(p.s, sMin, sMax);
-    ctx.font = inner ? "12px system-ui, sans-serif" : "10.5px system-ui, sans-serif";
-    ctx.fillStyle = textColor(n, t);
-    var left = p.x <= 200;
-    ctx.textAlign = left ? 'left' : 'right';
-    ctx.fillText(n.label, left ? p.x + 8 : p.x - 8, p.y);
-  });
-
-  /* 4. 中心病名：先画圆角药丸底（手写 arcTo，不用 roundRect），再画白字 */
-  ctx.globalAlpha = 1;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = "700 13px system-ui, sans-serif";
-  var txt = rel3dTruncateName(nodes.center.label);
-  var tw = ctx.measureText(txt).width;
-  /* 6 字仍放不下：降到 12px 重测，仍超则取前 4 字 */
-  if (tw + 22 > 130){
-    ctx.font = "700 12px system-ui, sans-serif";
-    tw = ctx.measureText(txt).width;
-    if (tw + 22 > 130){
-      var rawName = String(nodes.center.label || '');
-      txt = rawName.length > 4 ? rawName.slice(0, 4) + '…' : rawName;
-      tw = ctx.measureText(txt).width;
-    }
-  }
-  var pw = Math.min(130, tw + 22), ph = 26;
-  var px0 = cp.x - pw / 2, py0 = cp.y - ph / 2, rad = ph / 2;
-  ctx.beginPath();
-  ctx.moveTo(px0 + rad, py0);
-  ctx.lineTo(px0 + pw - rad, py0);
-  ctx.arcTo(px0 + pw, py0, px0 + pw, py0 + rad, rad);
-  ctx.lineTo(px0 + pw, py0 + ph - rad);
-  ctx.arcTo(px0 + pw, py0 + ph, px0 + pw - rad, py0 + ph, rad);
-  ctx.lineTo(px0 + rad, py0 + ph);
-  ctx.arcTo(px0, py0 + ph, px0, py0 + ph - rad, rad);
-  ctx.lineTo(px0, py0 + rad);
-  ctx.arcTo(px0, py0, px0 + rad, py0, rad);
-  ctx.closePath();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#0C5F55';
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.fillText(txt, cp.x, cp.y);
-  ctx.globalAlpha = 1;
-}
-
-function rel3dStartLoop(){
-  if (rel3d.running) return;
-  rel3d.running = true;
-  function frame(){
-    if (!rel3d.running) return;
-    var now = Date.now();
-    var changed = false;
-    var autoOnly = false;
-    if (!rel3d.dragging){
-      if (!rel3d.reduced && (Math.abs(rel3d.velX) > 0.0004 || Math.abs(rel3d.velY) > 0.0004)){
-        rel3d.angY += rel3d.velX;
-        rel3d.angX = rel3dClampAngX(rel3d.angX + rel3d.velY);
-        rel3d.velX *= 0.96; rel3d.velY *= 0.96;
-        changed = true;
-      } else {
-        rel3d.velX = 0; rel3d.velY = 0;
-        if (!rel3d.reduced && now - rel3d.lastInteract > 4000){
-          rel3d.angY += 0.0016;
-          changed = true;
-          autoOnly = true;
-        }
-      }
-    } else {
-      changed = true;
-    }
-    if (changed || rel3d.needsDraw){
-      if (autoOnly && !rel3d.needsDraw){
-        /* 纯自动旋转降帧：每 2 帧才重绘一次；拖动与惯性期间不受影响 */
-        rel3d.autoTick = (rel3d.autoTick || 0) + 1;
-        if (rel3d.autoTick % 2 === 0){ rel3dDraw(); rel3d.needsDraw = false; }
-      } else {
-        rel3d.autoTick = 0;
-        rel3dDraw();
-        rel3d.needsDraw = false;
-      }
-    }
-    rel3d.rAF = requestAnimationFrame(frame);
-  }
-  rel3d.rAF = requestAnimationFrame(frame);
-}
-function rel3dStopLoop(){
-  rel3d.running = false;
-  if (rel3d.rAF){ cancelAnimationFrame(rel3d.rAF); rel3d.rAF = 0; }
-}
-
-function rel3dBind(){
-  if (rel3d.bound) return;
-  rel3d.bound = true;
-  var canvas = rel3d.canvas;
-  if (!canvas) return;
-  function dist2(){
-    var ids = Object.keys(rel3d.pointers);
-    if (ids.length < 2) return 0;
-    var p1 = rel3d.pointers[ids[0]], p2 = rel3d.pointers[ids[1]];
-    return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
-  }
-  function down(e){
-    if (!rel3d.mounted) return;
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    rel3d.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(rel3d.pointers);
-    if (ids.length === 1){
-      rel3d.dragging = true;
-      rel3d.lastX = e.clientX; rel3d.lastY = e.clientY;
-      rel3d.velX = 0; rel3d.velY = 0;
-    } else if (ids.length === 2){
-      /* 双指进入 pinch 缩放，暂停旋转拖动 */
-      rel3d.dragging = false;
-      rel3d.pinch = { dist: dist2() };
-    }
-    rel3d.lastInteract = Date.now();
-    if (e.preventDefault) e.preventDefault();
-  }
-  function move(e){
-    if (!rel3d.pointers[e.pointerId]) return;
-    rel3d.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-    var ids = Object.keys(rel3d.pointers);
-    if (rel3d.pinch && ids.length === 2){
-      var d = dist2();
-      if (rel3d.pinch.dist > 0 && d > 0){
-        rel3d.zoom = rel3dClampZoom(rel3d.zoom * (d / rel3d.pinch.dist));
-        rel3d.needsDraw = true;
-      }
-      rel3d.pinch.dist = d;
-      rel3d.lastInteract = Date.now();
-      if (e.preventDefault) e.preventDefault();
-      return;
-    }
-    if (!rel3d.dragging) return;
-    var dx = e.clientX - rel3d.lastX;
-    var dy = e.clientY - rel3d.lastY;
-    rel3d.lastX = e.clientX; rel3d.lastY = e.clientY;
-    rel3d.angY += dx * 0.011;
-    rel3d.angX = rel3dClampAngX(rel3d.angX - dy * 0.011);
-    rel3d.velX = dx * 0.011;
-    rel3d.velY = -dy * 0.011;
-    rel3d.lastInteract = Date.now();
-    rel3d.needsDraw = true;
-    if (!rel3d.hintGone && (dx || dy)){
-      var hint = document.getElementById('rel3dHint');
-      if (hint) hint.classList.add('gone');
-      rel3d.hintGone = true;
-      if (rel3d.hintTimer){ clearTimeout(rel3d.hintTimer); rel3d.hintTimer = 0; }
-    }
-    if (e.preventDefault) e.preventDefault();
-  }
-  function up(e){
-    delete rel3d.pointers[e.pointerId];
-    var ids = Object.keys(rel3d.pointers);
-    if (ids.length < 2) rel3d.pinch = null;
-    if (ids.length === 0){
-      rel3d.dragging = false;
-    } else if (ids.length === 1){
-      var p = rel3d.pointers[ids[0]];
-      rel3d.dragging = true;
-      rel3d.lastX = p.x; rel3d.lastY = p.y;
-      rel3d.velX = 0; rel3d.velY = 0;
-    }
-    rel3d.lastInteract = Date.now();
-    try { if (canvas.releasePointerCapture && e.pointerId != null) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-  }
-  function wheel(e){
-    if (!rel3d.mounted) return;
-    if (!e.ctrlKey) return;              /* 普通滚轮交给页面滚动 */
-    if (e.preventDefault) e.preventDefault();
-    rel3d.zoom = rel3dClampZoom(rel3d.zoom * (1 - e.deltaY * 0.0012));
-    rel3d.needsDraw = true;
-    rel3d.lastInteract = Date.now();
-  }
-  canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerup', up);
-  canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', wheel, { passive: false });
-  var zin = document.getElementById('rel3dZoomIn');
-  var zout = document.getElementById('rel3dZoomOut');
-  if (zin) zin.addEventListener('click', function(){ rel3d.zoom = rel3dClampZoom(rel3d.zoom * 1.15); rel3d.needsDraw = true; rel3d.lastInteract = Date.now(); });
-  if (zout) zout.addEventListener('click', function(){ rel3d.zoom = rel3dClampZoom(rel3d.zoom / 1.15); rel3d.needsDraw = true; rel3d.lastInteract = Date.now(); });
-  if (typeof window !== 'undefined'){
-    window.addEventListener('resize', function(){ if (rel3d.mounted){ rel3dResize(); rel3d.needsDraw = true; } });
-  }
-  if (typeof document !== 'undefined'){
-    document.addEventListener('visibilitychange', function(){
-      if (document.hidden){ rel3dStopLoop(); }
-      else if (rel3d.mounted){ rel3d.needsDraw = true; rel3dStartLoop(); }
+  var diseases = list.slice(0, 3);
+  var sym = new Map();
+  diseases.forEach(function (c){
+    (c.matched || []).forEach(function (sid){
+      var w = (c.symptoms && c.symptoms[sid]) || 0.5;
+      if (!sym.has(sid) || sym.get(sid) < w) sym.set(sid, w);
     });
+  });
+  var syms = Array.from(sym.entries()).sort(function (a, b){ return b[1] - a[1]; }).slice(0, 6);
+
+  var nodes = [], links = [];
+  var used = new Set();
+  syms.forEach(function (e){
+    var sid = e[0], w = e[1];
+    var info = SYMPTOMS[sid] || {};
+    var nm = info.label || sid;
+    if (used.has(nm)) return;
+    used.add(nm);
+    nodes.push({ name: nm, value: clampVal(w), category: 0,
+      desc: '所属系统：' + (info.group || '未分组') });
+  });
+  diseases.forEach(function (c){
+    if (used.has(c.name)) return;
+    used.add(c.name);
+    nodes.push({ name: c.name, value: clampVal(c.score), category: 1,
+      desc: c.summary || ('可能方向：' + c.name) });
+  });
+
+  var care = Array.isArray(r0.care) ? r0.care.slice(0, 3) : [];
+  var careNames = [];
+  care.forEach(function (t){
+    var nm = clip(t, 8);
+    if (used.has(nm)) return;
+    used.add(nm);
+    careNames.push(nm);
+    nodes.push({ name: nm, value: 5, category: 2, desc: t });
+  });
+
+  var warn = (Array.isArray(flags) ? flags : []).slice(0, 3);
+  var warnNames = [];
+  warn.forEach(function (f){
+    var nm = f.title || '就医警示';
+    if (used.has(nm)) return;
+    used.add(nm);
+    warnNames.push(nm);
+    nodes.push({ name: nm, value: 8, category: 3, desc: f.msg || '' });
+  });
+
+  diseases.forEach(function (c){
+    (c.matched || []).forEach(function (sid){
+      var shown = syms.some(function (e){ return e[0] === sid; });
+      if (!shown) return;
+      var sn = (SYMPTOMS[sid] || {}).label || sid;
+      if (!used.has(sn) || !used.has(c.name)) return;
+      links.push({ source: sn, target: c.name,
+        weight: (c.symptoms && c.symptoms[sid]) || 0.5, type: 'support' });
+    });
+  });
+  careNames.forEach(function (nm){
+    links.push({ source: r0.name, target: nm, weight: 0.8, type: 'advice' });
+  });
+  warnNames.forEach(function (nm){
+    links.push({ source: r0.name, target: nm, weight: 0.9, type: 'warning' });
+  });
+
+  return { nodes: nodes, links: links };
+}
+
+var relChart = null;
+var relGraphBound = false;
+var REL_CATS = [
+  { name: '症状',     itemStyle: { color: '#4C8BF5' } },
+  { name: '可能方向', itemStyle: { color: '#2BA471' } },
+  { name: '居家建议', itemStyle: { color: '#F0A868' } },
+  { name: '就医警示', itemStyle: { color: '#E05252' } }
+];
+var REL_LINE = {
+  support: { color: '#4C8BF5', type: 'solid' },
+  advice:  { color: '#F0A868', type: 'solid' },
+  warning: { color: '#E05252', type: 'dashed' }
+};
+var relSize = function (v){ return 20 + (Math.max(1, Math.min(10, v)) - 1) / 9 * 40; };
+
+function relGraphDispose(){ if (relChart){ try { relChart.dispose(); } catch (e) {} relChart = null; } }
+
+function relGraphEsc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function relGraphMount(results, flags, SYMPTOMS){
+  var wrap = document.getElementById('relgraphWrap');
+  var el = document.getElementById('relgraph');
+  if (!wrap || !el) return;
+  var r0 = results && results[0];
+  var ec = (typeof echarts !== 'undefined') ? echarts : ((typeof window !== 'undefined') ? window.echarts : null);
+  var ok = r0 && r0.degraded !== true && Array.isArray(r0.matched) && r0.matched.length >= 2 && ec;
+  if (!ok){ wrap.classList.add('hidden'); relGraphDispose(); return; }
+
+  wrap.classList.remove('hidden');
+  relGraphDispose();
+  var data = relGraphData(results, flags, SYMPTOMS);
+  if (!data.nodes.length){ wrap.classList.add('hidden'); return; }
+
+  relChart = ec.init(el, null, { renderer: 'canvas' });
+
+  var option = {
+    tooltip: {
+      trigger: 'item', confine: true,
+      formatter: function (p){
+        if (p.dataType === 'edge'){
+          var d = p.data || {};
+          var nm = { support: '支持', advice: '建议', warning: '警示' };
+          return relGraphEsc(d.source) + ' → ' + relGraphEsc(d.target) + '<br/>类型：' + relGraphEsc(nm[d.kind] || d.kind || '') +
+            '<br/>关联强度：' + (typeof d.weight === 'number' ? d.weight.toFixed(2) : '-');
+        }
+        var n = p.data || {};
+        var cat = REL_CATS[n.category] ? REL_CATS[n.category].name : '';
+        return '<b>' + relGraphEsc(n.name || '') + '</b><br/>' + relGraphEsc(cat) +
+          '<br/>重要度：' + n.value +
+          (n.desc ? '<br/>' + relGraphEsc(n.desc) : '');
+      }
+    },
+    legend: {
+      top: 8, left: 'center',
+      data: REL_CATS.map(function (c){ return c.name; }),
+      itemWidth: 14, itemHeight: 8,
+      textStyle: { fontSize: 12, color: '#333' },
+      inactiveColor: '#B9C3C0'
+    },
+    series: [{
+      type: 'graph',
+      layout: 'force',
+      roam: true,
+      draggable: true,
+      zoomOnMouseWheel: false,
+      moveOnMouseWheel: false,
+      categories: REL_CATS,
+      edgeSymbol: ['none', 'arrow'],
+      edgeSymbolSize: 8,
+      label: { show: true, position: 'bottom', distance: 6, fontSize: 12, color: '#333' },
+      labelLayout: { hideOverlap: true },
+      force: { repulsion: 400, edgeLength: [100, 200], gravity: 0.08, friction: 0.6, layoutAnimation: true },
+      emphasis: { focus: 'adjacency' },
+      blur: { itemStyle: { opacity: 0.15 }, lineStyle: { opacity: 0.15 }, label: { opacity: 0.15 } },
+      animationDuration: 800, animationEasing: 'cubicOut',
+      data: data.nodes.map(function (n){
+        return {
+          name: n.name, value: n.value, category: n.category, desc: n.desc,
+          symbol: n.category === 1 ? 'roundRect' : 'circle',
+          symbolSize: n.category === 1 ? [relSize(n.value) * 1.6, relSize(n.value)] : relSize(n.value)
+        };
+      }),
+      links: data.links.map(function (l){
+        var st = REL_LINE[l.type] || REL_LINE.advice;
+        return {
+          source: l.source, target: l.target,
+          weight: l.weight, kind: l.type,
+          lineStyle: {
+            width: 1 + l.weight * 5,
+            color: st.color, type: st.type,
+            curveness: 0.15, opacity: 0.75
+          }
+        };
+      })
+    }]
+  };
+  relChart.setOption(option);
+  relGraphBind();
+}
+
+function relGraphBind(){
+  if (relGraphBound) return;
+  relGraphBound = true;
+  var el = document.getElementById('relgraph');
+  var zin = document.getElementById('relgraphZoomIn');
+  var zout = document.getElementById('relgraphZoomOut');
+  if (el && el.addEventListener){
+    el.addEventListener('wheel', function (e){
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      if (relChart) relChart.dispatchAction({ type: 'graphRoam', zoom: e.deltaY < 0 ? 1.1 : 0.9 });
+    }, { passive: false });
+  }
+  if (zin) zin.addEventListener('click', function(){ if (relChart) relChart.dispatchAction({ type: 'graphRoam', zoom: 1.15 }); });
+  if (zout) zout.addEventListener('click', function(){ if (relChart) relChart.dispatchAction({ type: 'graphRoam', zoom: 0.87 }); });
+  if (typeof window !== 'undefined' && window.addEventListener){
+    window.addEventListener('resize', function(){ if (relChart){ try { relChart.resize(); } catch (e) {} } });
   }
 }
 
-function rel3dMount(results, SYMPTOMS){
-  var el = document.getElementById('rel3d');
-  var canvas = document.getElementById('rel3dCanvas');
-  var hint = document.getElementById('rel3dHint');
-  if (!el || !canvas) return;
-  var r0 = (results && results[0]) ? results[0] : null;
-  var okShow = r0 && r0.degraded !== true && Array.isArray(r0.matched) && r0.matched.length >= 2;
-  var ctx = null;
-  try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
-  if (!okShow || !ctx){ el.classList.add('hidden'); rel3dStopLoop(); rel3d.mounted = false; return; }
-
-  el.classList.remove('hidden');
-  rel3d.el = el; rel3d.canvas = canvas; rel3d.ctx = ctx;
-  rel3dResize();
-  rel3d.nodes = rel3dBuildNodes(results, SYMPTOMS);
-  rel3d.angX = -0.25; rel3d.angY = 0.5;
-  rel3d.velX = 0; rel3d.velY = 0;
-  rel3d.reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  rel3d.pointers = {}; rel3d.pinch = null; rel3d.dragging = false;
-  rel3d.mounted = true;
-  rel3d.needsDraw = true;
-  rel3d.lastInteract = Date.now();
-
-  if (hint){ rel3d.hintGone = false; hint.classList.remove('gone'); }
-  if (rel3d.hintTimer){ clearTimeout(rel3d.hintTimer); rel3d.hintTimer = 0; }
-  rel3d.hintTimer = setTimeout(function(){ if (hint) hint.classList.add('gone'); rel3d.hintGone = true; }, 3000);
-
-  rel3dBind();
-  rel3dStartLoop();
+function relGraphViewChange(viewId){
+  if (viewId !== 'view-triage') relGraphDispose();
 }
-
-/* 视图切走时清定时器、暂停循环 */
-function rel3dViewChange(viewId){
-  if (viewId !== 'view-triage'){
-    if (rel3d.hintTimer){ clearTimeout(rel3d.hintTimer); rel3d.hintTimer = 0; }
-    rel3dStopLoop();
-    rel3d.mounted = false;
-    rel3d.pointers = {}; rel3d.pinch = null; rel3d.dragging = false;
-  } else if (rel3d.nodes && rel3d.canvas){
-    rel3d.mounted = true;
-    rel3d.needsDraw = true;
-    rel3dStartLoop();
-  }
-}
-/* REL3D-END */
 
 if (typeof module !== 'undefined' && module.exports){
-  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml, medAskRequest, medAskHtml, MED_ASK_SYSTEM, rel3dBuildNodes, rel3dClampAngX, rel3dTruncateName, rel3dMixHex };
+  module.exports = { SYMPTOMS, SYMPTOM_IDS, GROUPS, CONDITIONS, RED_FLAGS, PRESETS, BODY_PARTS, SYMPTOM_ALIASES, normalizeText, parseSymptoms, flagsFor, mergeRedFlags, scoreConditions, gradeOf, SKIN_SYMPTOMS, analyzeSkinPixels, describeSkinFeatures, skinAdvice, PROFILE_RULES, emptyProfile, summarizeProfile, recordVisit, TIMELINE_KEY, TIMELINE_DAYS, dayKey, timelinePoints, timelineSeries, estimateSeverity, recordTimeline, setManualSeverity, analyzeTimeline, weatherTipsFor, selectSymptomForTip, explainFor, debugInfoFor, timelineEntryFor, mergeTimelineDays, renderAnalysisFour, nextQuestions, activeQuestions, revisitDate, reminderDue, reminderChannel, revisitIsDue, REVISIT_KEY, LOGIN_HINT_KEY, ENV_CITY_KEY, ENV_CACHE_KEY, ENV_CACHE_MS, DEGRADED_TITLE, DEGRADED_HINT, MED_CATS, FOOD_INTERACTIONS, medQueryCheck, medQueryHtml, medAskRequest, medAskHtml, MED_ASK_SYSTEM, relGraphData };
 }
 /* =========================================================
    对话式自查（Agent v1）
