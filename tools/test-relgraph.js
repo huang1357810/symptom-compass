@@ -113,6 +113,15 @@ ok('居家建议(cat2) 在可能方向(cat1) 左侧',
 ok('就医警示(cat3) 在可能方向(cat1) 右侧',
   !!c3.length && !!c1.length && minX(c3) > maxX(c1), 'minX(c3)>maxX(c1)', minX(c3) + ' / ' + maxX(c1));
 
+/* 11 自写力导向仿真（动态 + 分区锚点） */
+ok('源码含 function relSimFrame', html.indexOf('function relSimFrame') !== -1, '存在', 'missing');
+const simStartSrc = extractFn(html, 'relSimStart');
+ok('relSimStart 含 n.ax = n.x', simStartSrc.indexOf('n.ax = n.x') !== -1, '含锚点赋值', 'len=' + simStartSrc.length);
+const mountSrc2 = extractFn(html, 'relGraphMount');
+ok('relGraphMount 调用 relSimStart 且不再直接 relGraphPlace(data.nodes',
+  mountSrc2.indexOf('relSimStart(') !== -1 && mountSrc2.indexOf('relGraphPlace(data.nodes, _w, _h)') === -1,
+  '含 relSimStart( 且无旧排布调用', 'len=' + mountSrc2.length);
+
 if (errors.length) {
   console.error('关系图数据校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);

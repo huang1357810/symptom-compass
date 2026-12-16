@@ -7902,6 +7902,82 @@ var relLastMount = null;   /* 记住上一次的入参，供返回视图时重�
 var relGraphBound = false;
 var relGraphRO = null;
 var relGraphNodes = null;
+var relSim = null;   /* { nodes, links, W, H, raf, still, paused } */
+
+function relSimStop(){
+  if (relSim && relSim.raf){ cancelAnimationFrame(relSim.raf); relSim.raf = 0; }
+}
+
+function relSimStart(nodes, links, W, H){
+  relSimStop();
+  relGraphNodes = nodes;
+  relGraphPlace(nodes, W, H);            /* 先算分区位置 */
+  nodes.forEach(function (n){
+    n.ax = n.x; n.ay = n.y;              /* 锚点 = 分区位置 */
+    n.x = W / 2; n.y = H / 2;            /* 起点在中心 → 从中心散开 */
+    n.vx = 0; n.vy = 0;
+  });
+  var idx = {};
+  nodes.forEach(function (n, i){ idx[n.name] = i; });
+  var ls = links.map(function (l){
+    return { s: idx[l.source], t: idx[l.target], w: l.weight };
+  }).filter(function (l){ return l.s !== undefined && l.t !== undefined; });
+  relSim = { nodes: nodes, links: ls, W: W, H: H, raf: 0, still: 0, paused: false };
+  /* 等当前同步流程（含 setOption）结束后再跑第一帧 */
+  relSim.raf = requestAnimationFrame(relSimFrame);
+}
+
+function relSimFrame(){
+  var sim = relSim;
+  if (!sim || sim.paused) return;
+  var N = sim.nodes, W = sim.W, H = sim.H, i, j;
+
+  /* ① 两两斥力：越近推得越开 */
+  for (i = 0; i < N.length; i++){
+    for (j = i + 1; j < N.length; j++){
+      var dx = N[j].x - N[i].x, dy = N[j].y - N[i].y;
+      var d2 = dx * dx + dy * dy + 1, d = Math.sqrt(d2);
+      var f = Math.min(1.2, 9000 / d2);
+      var fx = dx / d * f, fy = dy / d * f;
+      N[i].vx -= fx; N[i].vy -= fy;
+      N[j].vx += fx; N[j].vy += fy;
+    }
+  }
+
+  /* ② 连线弹簧：weight 越大越紧 */
+  sim.links.forEach(function (l){
+    var a = N[l.s], b = N[l.t];
+    if (!a || !b) return;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var rest = 90 + (1 - l.w) * 80;
+    var f = (d - rest) * 0.02;
+    var fx = dx / d * f, fy = dy / d * f;
+    a.vx += fx; a.vy += fy;
+    b.vx -= fx; b.vy -= fy;
+  });
+
+  /* ③ 分类锚点引力：这就是「分区」的来源 */
+  N.forEach(function (n){
+    n.vx += (n.ax - n.x) * 0.03;
+    n.vy += (n.ay - n.y) * 0.03;
+    n.vx *= 0.86; n.vy *= 0.86;
+    n.x += n.vx; n.y += n.vy;
+    n.x = Math.max(40, Math.min(W - 40, n.x));
+    n.y = Math.max(60, Math.min(H - 30, n.y));
+  });
+
+  /* ④ 写回 ECharts */
+  try { relChart.setOption({ series: [{ data: N.map(relGraphNodeItem) }] }); } catch (e) {}
+
+  /* ⑤ 收敛后停下，别一直 60fps 跑 */
+  var maxV = 0;
+  N.forEach(function (n){ maxV = Math.max(maxV, Math.abs(n.vx) + Math.abs(n.vy)); });
+  sim.still = maxV < 0.25 ? sim.still + 1 : 0;
+  if (sim.still > 40){ sim.raf = 0; return; }
+  sim.raf = requestAnimationFrame(relSimFrame);
+}
+
 var REL_CATS = [
   { name: '症状',     itemStyle: { color: '#4C8BF5' } },
   { name: '可能方向', itemStyle: { color: '#2BA471' } },
@@ -7929,9 +8005,10 @@ function relGraphMount(results, flags, SYMPTOMS){
   var r0 = results && results[0];
   var ec = (typeof echarts !== 'undefined') ? echarts : ((typeof window !== 'undefined') ? window.echarts : null);
   var ok = r0 && r0.degraded !== true && Array.isArray(r0.matched) && r0.matched.length >= 2 && ec;
-  if (!ok){ relLastMount = null; wrap.classList.add('hidden'); relGraphDispose(); return; }
+  if (!ok){ relLastMount = null; wrap.classList.add('hidden'); relSimStop(); relGraphDispose(); return; }
 
   wrap.classList.remove('hidden');
+  relSimStop();
   relGraphDispose();
   var data = relGraphData(results, flags, SYMPTOMS);
   if (!data.nodes.length){ relLastMount = null; wrap.classList.add('hidden'); return; }
@@ -7939,10 +8016,10 @@ function relGraphMount(results, flags, SYMPTOMS){
   relChart = ec.init(el, null, { renderer: 'canvas' });
 
   var _w = el.clientWidth || 600, _h = el.clientHeight || 400;
-  relGraphPlace(data.nodes, _w, _h);
-  relGraphNodes = data.nodes;
+  relSimStart(data.nodes, data.links, _w, _h);
 
   var option = {
+    animationDurationUpdate: 0,
     tooltip: {
       trigger: 'item', confine: true,
       formatter: function (p){
@@ -8000,16 +8077,42 @@ function relGraphMount(results, flags, SYMPTOMS){
   relChart.setOption(option);
   relGraphBind();
   relLastMount = { results: results, flags: flags, SYMPTOMS: SYMPTOMS };
+
+  relChart.on('mousedown', function (p){
+    if (p && p.dataType === 'node' && relSim) relSim.paused = true;
+  });
+  relChart.on('mouseup', function (){
+    if (!relSim) return;
+    try {
+      var opt = relChart.getOption();
+      var arr = opt && opt.series && opt.series[0] && opt.series[0].data;
+      if (Array.isArray(arr)){
+        var byName = {};
+        relSim.nodes.forEach(function (n){ byName[n.name] = n; });
+        arr.forEach(function (d){
+          var n = byName[d.name];
+          if (n && typeof d.x === 'number' && typeof d.y === 'number'){ n.x = d.x; n.y = d.y; }
+        });
+      }
+    } catch (e) {}
+    relSim.nodes.forEach(function (n){ n.vx = 0; n.vy = 0; });
+    relSim.still = 0;
+    relSim.paused = false;
+    relSimFrame();
+  });
 }
 
 function relGraphRelayout(){
-  if (!relChart) return;
+  if (!relChart || !relSim) return;
   var el = document.getElementById('relgraph');
   if (!el) return;
   var W = el.clientWidth, H = el.clientHeight;
   if (!W || !H) return;
-  relGraphPlace(relGraphNodes, W, H);
-  relChart.setOption({ series: [{ data: relGraphNodes.map(relGraphNodeItem) }] });
+  relSim.W = W; relSim.H = H;
+  relGraphPlace(relSim.nodes, W, H);
+  relSim.nodes.forEach(function (n){ n.ax = n.x; n.ay = n.y; });
+  relSim.still = 0;
+  if (!relSim.raf){ relSim.paused = false; relSimFrame(); }
 }
 
 function relGraphBind(){
@@ -8040,6 +8143,7 @@ function relGraphBind(){
 
 function relGraphViewChange(viewId){
   if (viewId !== 'view-triage'){
+    relSimStop();
     relGraphDispose();
   } else if (relLastMount && !relChart){
     relGraphMount(relLastMount.results, relLastMount.flags, relLastMount.SYMPTOMS);
