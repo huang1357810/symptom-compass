@@ -196,6 +196,19 @@ ok('CSS 含 body:not(.ac-on)', html.indexOf('body:not(.ac-on)') !== -1, '存在'
 const gateHideRule = (html.match(/body:not\(\.ac-on\)[\s\S]*?\{display:none\}/) || [''])[0];
 ok('隐藏块不含 .profile-tools', gateHideRule.indexOf('.profile-tools') === -1, '不含 .profile-tools', 'len=' + gateHideRule.length);
 
+/* 25 footer 位于 view-profile 之后、.wrap 闭合之前 */
+const footerPos = html.indexOf('<footer');
+const profilePos = html.indexOf('id="view-profile"');
+ok('footer 位于 view-profile 之后',
+  footerPos !== -1 && profilePos !== -1 && footerPos > profilePos,
+  'footer 在 profile 之后', 'footer=' + footerPos + ' profile=' + profilePos);
+const footerEnd = html.indexOf('</footer>');
+const scriptAfterFooter = html.indexOf('<script', footerEnd);
+const tailAfterFooter = (footerEnd !== -1 && scriptAfterFooter > footerEnd)
+  ? html.slice(footerEnd + '</footer>'.length, scriptAfterFooter) : '';
+ok('footer 之后只剩 .wrap 闭合与 script',
+  /^\s*<\/div>\s*$/.test(tailAfterFooter), '只有 </div> 与 script', JSON.stringify(tailAfterFooter.slice(0, 40)));
+
 if (errors.length) {
   console.error('视图结构校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);
