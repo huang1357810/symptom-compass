@@ -122,6 +122,14 @@ ok('relGraphMount 调用 relSimStart 且不再直接 relGraphPlace(data.nodes',
   mountSrc2.indexOf('relSimStart(') !== -1 && mountSrc2.indexOf('relGraphPlace(data.nodes, _w, _h)') === -1,
   '含 relSimStart( 且无旧排布调用', 'len=' + mountSrc2.length);
 
+/* 12 拖动不弹回：锚点跟随拖动，不再用 getOption 读回坐标 */
+ok('源码出现 relSim.drag =', html.indexOf('relSim.drag =') !== -1, '存在', 'missing');
+const mmStart = html.indexOf("relZr.on('mousemove'");
+const mmEnd = html.indexOf("relZr.on('mouseup'", mmStart);
+const mmSrc = (mmStart !== -1 && mmEnd > mmStart) ? html.slice(mmStart, mmEnd) : '';
+ok('拖动 mousemove 处理含 n.ax = n.x', mmSrc.indexOf('n.ax = n.x') !== -1, '含 n.ax = n.x', 'len=' + mmSrc.length);
+ok('不再用 relChart.getOption() 读回坐标', html.indexOf('relChart.getOption()') === -1, '不存在', 'found');
+
 if (errors.length) {
   console.error('关系图数据校验失败：\n  ' + errors.join('\n  '));
   process.exit(1);

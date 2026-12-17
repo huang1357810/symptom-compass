@@ -7906,6 +7906,7 @@ var relSim = null;   /* { nodes, links, W, H, raf, still, paused } */
 
 function relSimStop(){
   if (relSim && relSim.raf){ cancelAnimationFrame(relSim.raf); relSim.raf = 0; }
+  if (relSim) relSim.drag = null;
 }
 
 function relSimStart(nodes, links, W, H){
@@ -7922,7 +7923,7 @@ function relSimStart(nodes, links, W, H){
   var ls = links.map(function (l){
     return { s: idx[l.source], t: idx[l.target], w: l.weight };
   }).filter(function (l){ return l.s !== undefined && l.t !== undefined; });
-  relSim = { nodes: nodes, links: ls, W: W, H: H, raf: 0, still: 0, paused: false };
+  relSim = { nodes: nodes, links: ls, W: W, H: H, raf: 0, still: 0, paused: false, drag: null };
   /* 等当前同步流程（含 setOption）结束后再跑第一帧 */
   relSim.raf = requestAnimationFrame(relSimFrame);
 }
@@ -8079,22 +8080,38 @@ function relGraphMount(results, flags, SYMPTOMS){
   relLastMount = { results: results, flags: flags, SYMPTOMS: SYMPTOMS };
 
   relChart.on('mousedown', function (p){
-    if (p && p.dataType === 'node' && relSim) relSim.paused = true;
+    if (!p || p.dataType !== 'node' || !relSim) return;
+    var name = p.data && p.data.name;
+    var node = null;
+    relSim.nodes.forEach(function (x){ if (x.name === name) node = x; });
+    if (!node) return;
+    var ev = p.event || {};
+    relSim.paused = true;
+    relSim.drag = {
+      node: node,
+      px: typeof ev.offsetX === 'number' ? ev.offsetX : 0,
+      py: typeof ev.offsetY === 'number' ? ev.offsetY : 0,
+      nx: node.x, ny: node.y
+    };
   });
-  relChart.on('mouseup', function (){
-    if (!relSim) return;
-    try {
-      var opt = relChart.getOption();
-      var arr = opt && opt.series && opt.series[0] && opt.series[0].data;
-      if (Array.isArray(arr)){
-        var byName = {};
-        relSim.nodes.forEach(function (n){ byName[n.name] = n; });
-        arr.forEach(function (d){
-          var n = byName[d.name];
-          if (n && typeof d.x === 'number' && typeof d.y === 'number'){ n.x = d.x; n.y = d.y; }
-        });
-      }
-    } catch (e) {}
+
+  var relZr = relChart.getZr();
+  relZr.on('mousemove', function (e){
+    if (!relSim || !relSim.drag) return;
+    var d = relSim.drag, n = d.node;
+    var dx = (e.offsetX || 0) - d.px;
+    var dy = (e.offsetY || 0) - d.py;
+    n.x = Math.max(40, Math.min(relSim.W - 40, d.nx + dx));
+    n.y = Math.max(60, Math.min(relSim.H - 30, d.ny + dy));
+    n.ax = n.x; n.ay = n.y;          /* 关键：锚点跟着走，不再被拉回 */
+    try { relChart.setOption({ series: [{ data: relSim.nodes.map(relGraphNodeItem) }] }); } catch (err) {}
+  });
+
+  relZr.on('mouseup', function (){
+    if (!relSim || !relSim.drag) return;
+    var d = relSim.drag;
+    d.node.ax = d.node.x; d.node.ay = d.node.y;   /* 松手后锚点定在新位置 */
+    relSim.drag = null;
     relSim.nodes.forEach(function (n){ n.vx = 0; n.vy = 0; });
     relSim.still = 0;
     relSim.paused = false;
