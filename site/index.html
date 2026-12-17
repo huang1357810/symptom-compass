@@ -490,26 +490,37 @@
     padding:8px 16px; border-radius:999px; transition:.18s;
   }
   .profile-btn:hover{background:rgba(255,255,255,.18)}
-  .care-banner{
-    border-radius:var(--r-2); padding:16px; margin-bottom:var(--sp-5);
-    background:var(--paper-warm); border:1px solid var(--amber-b); border-left:5px solid var(--amber);
-    box-shadow:var(--sh-2);
+  .reminder-slot{display:grid; grid-template-rows:0fr; overflow:hidden; transition:grid-template-rows .3s ease}
+  .reminder-slot.is-open{grid-template-rows:1fr}
+  .reminder-slot > .reminder-inner{min-height:0; overflow:hidden}
+  .reminder-bar{
+    background:#FFF8F0; border-left:4px solid #F0A868; border-radius:8px;
+    padding:14px 16px; margin:0 0 10px; box-shadow:0 2px 8px rgba(0,0,0,.06);
+    display:flex; gap:10px; align-items:flex-start; position:relative;
+    transform:translateY(-100%); opacity:0;
+    transition:transform .3s ease-out, opacity .4s ease;
   }
-  .care-banner.advise{background:var(--red-l); border-color:var(--red-b); border-left:5px solid var(--red); border-left-width:8px}
-  .care-banner h3{font-size:var(--fs-4); color:var(--amber-d); margin-bottom:6px}
-  .care-banner.advise h3{color:var(--red-ink)}
-  .care-banner p{font-size:var(--fs-3); color:var(--ink-2); line-height:1.7}
-  .care-banner.advise p{color:var(--red-ink)}
-  .care-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-4)}
-  .care-actions .btn{padding:8px 16px; font-size:var(--fs-3)}
-  .care-mask{
-    position:fixed; inset:0; z-index:180; background:rgba(8,22,20,.58);
-    display:flex; align-items:center; justify-content:center; padding:16px;
+  .reminder-slot.is-open .reminder-bar{transform:translateY(0); opacity:1}
+  .reminder-slot.is-leaving .reminder-bar{opacity:0}
+  .reminder-ico{flex:none; width:18px; height:18px; color:#F0A868; margin-top:1px}
+  .reminder-main{flex:1; min-width:0}
+  .reminder-title{font-size:var(--fs-4); color:#333; font-weight:600; line-height:1.5; padding-right:24px}
+  .reminder-title b{font-weight:700}
+  .reminder-count{color:#E05252; font-weight:700}
+  .reminder-sub{font-size:var(--fs-3); color:#666; line-height:1.6; margin-top:4px}
+  .reminder-actions{display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:10px}
+  .reminder-ok{background:#2BA471; color:#fff; border:none; border-radius:6px; padding:6px 16px; font-size:var(--fs-3); font-weight:600; cursor:pointer}
+  .reminder-ok:hover{filter:brightness(.95)}
+  .reminder-never{background:none; border:none; padding:0; color:#999; font-size:var(--fs-3); cursor:pointer}
+  .reminder-never:hover{color:#666}
+  .reminder-x{position:absolute; right:8px; top:8px; width:28px; height:28px; padding:0; border:none; background:none; color:#999; font-size:var(--fs-5); line-height:1; cursor:pointer; border-radius:6px}
+  .reminder-x:hover{color:#666}
+  @media (max-width:767px){
+    .reminder-actions{flex-direction:column; align-items:stretch; gap:8px}
+    .reminder-ok,.reminder-never{width:100%; text-align:center}
+    .reminder-never{padding:6px 0}
+    .reminder-sub{font-size:var(--fs-2)}
   }
-  .care-mask.hidden{display:none}
-  .care-mask .care-banner{margin:0; width:100%; max-width:460px; max-height:86vh; overflow:auto; box-shadow:var(--sh-3)}
-  body.care-open{overflow:hidden}
-  @media print{ .care-mask{display:none !important} }
 
   .pwa-bar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 var(--sp-5); padding:16px; border:1px solid var(--teal-b); border-radius:var(--r-2); background:var(--teal-l)}
   .pwa-bar .pwa-text{flex:1; min-width:200px}
@@ -785,7 +796,7 @@
   .print-head{display:none}
   @media print{
     body{background:#fff !important}
-    .hero,.notice,#intake,#triage,.actions,.safety,.disclaimer,.share-hint,.hint,.care-banner,
+    .hero,.notice,#intake,#triage,.actions,.safety,.disclaimer,.share-hint,.hint,.reminder-slot,
     #results>.sec-head,.urgent .call,footer{display:none !important}
     .print-head{display:block; margin:0 0 var(--sp-5); padding-bottom:12px; border-bottom:2px solid var(--teal-d)}
     .print-head h1{font-size:var(--fs-5); color:var(--ink); letter-spacing:.06em}
@@ -1114,7 +1125,11 @@
 
 <div class="wrap">
 
-<div class="care-mask hidden" id="careBanner" role="dialog" aria-modal="true" aria-labelledby="careTitle" aria-live="assertive"></div>
+<div class="reminder-slot" id="careSlot">
+  <div class="reminder-inner">
+    <div class="reminder-bar" id="careBanner" role="status" aria-live="polite"></div>
+  </div>
+</div>
 
   <div class="pwa-bar hidden" id="pwaBar">
     <div class="pwa-text">
@@ -1503,6 +1518,11 @@
     <div id="urgent"></div>
 
     <div class="relgraph-wrap hidden" id="relgraphWrap">
+      <div class="reminder-slot" id="adviseSlot">
+        <div class="reminder-inner">
+          <div class="reminder-bar" id="adviseBanner" role="status" aria-live="polite"></div>
+        </div>
+      </div>
       <div class="relgraph" id="relgraph" role="img" aria-label="症状与可能方向的关系图"></div>
       <div class="relgraph-tools">
         <button type="button" class="relgraph-z" id="relgraphZoomIn" aria-label="放大">＋</button>
@@ -3318,12 +3338,13 @@ const PROFILE_RULES = {
   days: 3,            /* 就医提醒的观察窗口 */
   times: 3,           /* 同一方向在窗口内出现几次 */
   careDays: 7,        /* 多久没再查就关心是否康复 */
+  ignoreDays: 7,      /* 「不再提醒」静默天数 */
   dedupeMs: 10 * 60 * 1000,
   maxEntries: 200
 };
 
 function emptyProfile(){
-  return { entries: [], muted: {}, ignore: {}, resolved: {}, notify: false };
+  return { entries: [], muted: {}, ignore: {}, ignoreUntil: {}, resolved: {}, notify: false };
 }
 
 function loadProfile(){
@@ -3336,6 +3357,7 @@ function loadProfile(){
       entries: data.entries.slice(-PROFILE_RULES.maxEntries),
       muted: data.muted || {},
       ignore: data.ignore || {},
+      ignoreUntil: data.ignoreUntil || {},
       resolved: data.resolved || {},
       notify: !!data.notify
     };
@@ -3643,6 +3665,7 @@ function summarizeProfile(p, now){
   const entries = (p && p.entries) || [];
   const muted = (p && p.muted) || {};
   const ignore = (p && p.ignore) || {};
+  const ignoreUntil = (p && p.ignoreUntil) || {};
   const groups = {};
   const advise = [];
   const care = [];
@@ -3658,7 +3681,8 @@ function summarizeProfile(p, now){
     const name = last.dirName || '这个情况';
     const recent = list.filter(e => e.t >= since);
 
-    if (!ignore['advise:' + dir] && recent.length >= PROFILE_RULES.times && (muted['advise:' + dir] || 0) < since){
+    const ignored = ignore['advise:' + dir] || (ignoreUntil['advise:' + dir] || 0) > time;
+    if (!ignored && recent.length >= PROFILE_RULES.times && (muted['advise:' + dir] || 0) < since){
       advise.push({ dir, name, count: recent.length, last: last.t });
       return;
     }
@@ -4877,51 +4901,126 @@ function applyParsed(parsed, scroll){
 }
 
 /* ---------------- 提醒横幅与档案面板 ---------------- */
-function renderCareBanner(now){
-  const box = document.getElementById('careBanner');
-  if (!box) return;
-  if (!profile) profile = loadProfile();
+const REMINDER_AUTO_MS = 8000;
+const reminderState = {
+  advise: { hideTimer: 0, leaveTimer: 0, collapseTimer: 0 },
+  care: { hideTimer: 0, leaveTimer: 0, collapseTimer: 0 }
+};
 
-  const sum = summarizeProfile(profile, now || Date.now());
-  const advise = sum.advise[0];
-  const care = sum.care[0];
+function reminderEls(kind){
+  return kind === 'care'
+    ? { slot: document.getElementById('careSlot'), bar: document.getElementById('careBanner') }
+    : { slot: document.getElementById('adviseSlot'), bar: document.getElementById('adviseBanner') };
+}
 
-  if (!advise && !care){
-    box.className = 'care-mask hidden';
-    box.innerHTML = '';
-    if (document.body && document.body.classList) document.body.classList.remove('care-open');
+function clearReminderTimers(kind){
+  const s = reminderState[kind];
+  if (!s) return;
+  clearTimeout(s.hideTimer);
+  clearTimeout(s.leaveTimer);
+  clearTimeout(s.collapseTimer);
+  s.hideTimer = s.leaveTimer = s.collapseTimer = 0;
+}
+
+function hideReminderNow(kind){
+  clearReminderTimers(kind);
+  const els = reminderEls(kind);
+  if (!els.slot || !els.bar) return;
+  els.slot.classList.remove('is-open', 'is-leaving');
+  els.bar.innerHTML = '';
+}
+
+/* 反向滑出：先淡出 400ms，再去掉 is-open 让高度 300ms 收起，最后清理 */
+function closeReminder(kind){
+  const els = reminderEls(kind);
+  const s = reminderState[kind];
+  if (!els.slot || !s) return;
+  clearReminderTimers(kind);
+  if (!els.slot.classList.contains('is-open')){
+    hideReminderNow(kind);
+    return;
+  }
+  els.slot.classList.add('is-leaving');
+  s.leaveTimer = setTimeout(function(){
+    els.slot.classList.remove('is-open');
+    s.collapseTimer = setTimeout(function(){
+      els.slot.classList.remove('is-leaving');
+      if (els.bar) els.bar.innerHTML = '';
+    }, 300);
+  }, 400);
+}
+
+/* advise 只在结果视图、图已显示时出现 */
+function adviseCanShow(){
+  const view = document.getElementById('view-triage');
+  const results = document.getElementById('results');
+  const wrap = document.getElementById('relgraphWrap');
+  return !!(view && view.classList.contains('on') &&
+    results && !results.classList.contains('hidden') &&
+    wrap && !wrap.classList.contains('hidden'));
+}
+
+/* 8 秒自动淡出只对 advise（不影响 care） */
+function armAdviseAutoHide(){
+  const s = reminderState.advise;
+  clearTimeout(s.hideTimer);
+  const els = reminderEls('advise');
+  if (!els.slot || !els.slot.classList.contains('is-open')) return;
+  s.hideTimer = setTimeout(function(){ closeReminder('advise'); }, REMINDER_AUTO_MS);
+}
+
+function renderReminder(kind, item){
+  const els = reminderEls(kind);
+  if (!els.slot || !els.bar) return;
+  clearReminderTimers(kind);
+
+  if (!item || (kind === 'advise' && !adviseCanShow())){
+    if (els.slot.classList.contains('is-open')) closeReminder(kind);
+    else hideReminderNow(kind);
     return;
   }
 
-  if (advise){
-    box.innerHTML =
-      '<div class="care-banner advise fade" role="document">' +
-        '<h3 id="careTitle">「' + esc(advise.name) + '」在 ' + PROFILE_RULES.days + ' 天内被查看了 ' + advise.count + ' 次</h3>' +
-        '<p>同一个方向反复出现，线上判断只能作参考。<b>建议去医院让医生当面看一下</b>，也可以把最近一次结果导出给医生。</p>' +
-        '<div class="care-actions">' +
-          '<button class="btn primary" type="button" data-care="advise-ok">知道了</button>' +
-          '<button class="btn ghost" type="button" data-care="advise-never">这个方向不再提醒</button>' +
-        '</div>' +
-      '</div>';
+  const dir = esc(item.dir || '');
+  let title;
+  let sub;
+  let actions;
+
+  if (kind === 'advise'){
+    title = '「<b>' + esc(item.name) + '</b>」在 ' + PROFILE_RULES.days + ' 天内被查看了 <span class="reminder-count">' + Number(item.count) + '</span> 次';
+    sub = '同一方向反复出现，线上判断只能作参考。建议去医院让医生当面看一下。';
+    actions =
+      '<button type="button" class="reminder-ok" data-care="advise-ok" data-kind="advise" data-dir="' + dir + '">知道了</button>' +
+      '<button type="button" class="reminder-never" data-care="advise-never" data-kind="advise" data-dir="' + dir + '">7 天内不再提醒</button>';
   } else {
-    box.innerHTML =
-      '<div class="care-banner fade" role="document">' +
-        '<h3 id="careTitle">距上次查看「' + esc(care.name) + '」已经 ' + care.days + ' 天</h3>' +
-        '<p>这段时间没再查，希望已经在好转。如果症状还在，建议去医院复诊确认一下。</p>' +
-        '<div class="care-actions">' +
-          '<button class="btn primary" type="button" data-care="care-ok">好多了</button>' +
-          '<button class="btn ghost" type="button" data-care="care-bad">还没好</button>' +
-        '</div>' +
-      '</div>';
+    title = '距上次查看「<b>' + esc(item.name) + '</b>」已经 ' + Number(item.days) + ' 天';
+    sub = '这段时间没再查，希望已经在好转。如果症状还在，建议去医院复诊确认一下。';
+    actions =
+      '<button type="button" class="reminder-ok" data-care="care-ok" data-kind="care" data-dir="' + dir + '">好多了</button>' +
+      '<button type="button" class="reminder-never" data-care="care-bad" data-kind="care" data-dir="' + dir + '">还没好</button>';
   }
 
-  box.className = 'care-mask';
-  if (document.body && document.body.classList) document.body.classList.add('care-open');
-  const primary = box.querySelector ? box.querySelector('[data-care]') : null;
-  if (primary && primary.focus) {
-    try { primary.focus({ preventScroll: true }); } catch (e) {}
-  }
-  maybeNotify(advise, care);
+  els.bar.innerHTML =
+    '<svg class="reminder-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/>' +
+    '</svg>' +
+    '<div class="reminder-main">' +
+      '<div class="reminder-title">' + title + '</div>' +
+      '<p class="reminder-sub">' + sub + '</p>' +
+      '<div class="reminder-actions">' + actions + '</div>' +
+    '</div>' +
+    '<button type="button" class="reminder-x" data-care="close" data-kind="' + kind + '" data-dir="' + dir + '" aria-label="关闭提醒">×</button>';
+
+  els.slot.classList.remove('is-leaving');
+  els.slot.classList.add('is-open');
+  if (kind === 'advise') armAdviseAutoHide();
+}
+
+function renderCareBanner(now){
+  if (!profile) profile = loadProfile();
+  const sum = summarizeProfile(profile, now || Date.now());
+  renderReminder('advise', sum.advise[0] || null);
+  renderReminder('care', sum.care[0] || null);
+  maybeNotify(sum.advise[0] || null, sum.care[0] || null);
 }
 
 /* 浏览器通知只在本页面打开时发；关闭页面后不会主动推送 */
@@ -4948,21 +5047,36 @@ function maybeNotify(advise, care){
   }
 }
 
-function handleCare(action){
+function handleCare(action, dir, kind){
   const now = Date.now();
+  if (!profile) profile = loadProfile();
   const sum = summarizeProfile(profile, now);
-  const target = sum.advise[0] || sum.care[0];
-  if (!target) return;
+
+  let target = null;
+  if (kind === 'advise'){
+    target = sum.advise.filter(x => x.dir === dir)[0] || sum.advise[0] || null;
+  } else if (kind === 'care'){
+    target = sum.care.filter(x => x.dir === dir)[0] || sum.care[0] || null;
+  } else {
+    target = sum.advise[0] || sum.care[0] || null;
+    if (!kind) kind = sum.advise[0] ? 'advise' : (sum.care[0] ? 'care' : '');
+  }
+  const dirKey = (target && target.dir) || dir || '';
+  if (!dirKey) return;
 
   if (action === 'advise-ok'){
-    profile.muted['advise:' + target.dir] = now;
+    profile.muted['advise:' + dirKey] = now;
   } else if (action === 'advise-never'){
-    profile.ignore['advise:' + target.dir] = true;
+    profile.ignoreUntil = profile.ignoreUntil || {};
+    profile.ignoreUntil['advise:' + dirKey] = now + PROFILE_RULES.ignoreDays * 86400000;
   } else if (action === 'care-ok'){
-    profile.muted['care:' + target.dir] = now;
-    profile.resolved[target.dir] = now;
+    profile.muted['care:' + dirKey] = now;
+    profile.resolved[dirKey] = now;
   } else if (action === 'care-bad'){
-    profile.muted['care:' + target.dir] = now;
+    profile.muted['care:' + dirKey] = now;
+  } else if (action === 'close'){
+    if (kind === 'advise') profile.muted['advise:' + dirKey] = now;
+    else if (kind === 'care') profile.muted['care:' + dirKey] = now;
   }
   saveProfile(profile);
   renderCareBanner(now);
@@ -6469,11 +6583,29 @@ function bindEvents(){
     tlManual.classList.add('hidden');
   });
 
-  const careBanner = document.getElementById('careBanner');
-  if (careBanner){
-    careBanner.addEventListener('click', e => {
-      const target = e.target && e.target.closest ? e.target.closest('[data-care]') : null;
-      if (target) handleCare(target.dataset.care);
+  ['adviseBanner', 'careBanner'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', e => {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-care]') : null;
+      if (btn) handleCare(btn.dataset.care, btn.dataset.dir, btn.dataset.kind);
+    });
+  });
+
+  /* 鼠标/键盘进入 reminds 时暂停 8 秒自动淡出，离开后重新计时（仅 advise） */
+  const adviseSlot = document.getElementById('adviseSlot');
+  if (adviseSlot){
+    adviseSlot.addEventListener('mouseenter', () => {
+      clearTimeout(reminderState.advise.hideTimer);
+      reminderState.advise.hideTimer = 0;
+    });
+    adviseSlot.addEventListener('mouseleave', () => { armAdviseAutoHide(); });
+    adviseSlot.addEventListener('focusin', () => {
+      clearTimeout(reminderState.advise.hideTimer);
+      reminderState.advise.hideTimer = 0;
+    });
+    adviseSlot.addEventListener('focusout', e => {
+      if (!adviseSlot.contains(e.relatedTarget)) armAdviseAutoHide();
     });
   }
 
@@ -6969,6 +7101,7 @@ async function showResults(){
     document.getElementById('triage').classList.add('hidden');
     document.getElementById('results').classList.remove('hidden');
     try { if (typeof relGraphMount === 'function') relGraphMount(results, flags, SYMPTOMS); } catch (e) {}
+    if (typeof renderCareBanner === 'function') renderCareBanner();
   });
   staggerBlocks(document.getElementById('results'));
 
@@ -8185,6 +8318,7 @@ function relGraphViewChange(viewId){
     try { relChart.resize(); } catch (e) {}
     relGraphRelayout();
   }
+  if (typeof renderCareBanner === 'function') renderCareBanner();
 }
 
 if (typeof module !== 'undefined' && module.exports){

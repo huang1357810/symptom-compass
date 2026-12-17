@@ -179,6 +179,51 @@ cases.push({
   }
 });
 
+/* 13. ignoreUntil 未到期 → 就医提醒静默 */
+cases.push({
+  name: 'ignoreUntil 未到期时不提醒',
+  run() {
+    const p = profileWith(
+      [entry(2 * DAY), entry(1 * DAY), entry(3600 * 1000)],
+      { ignoreUntil: { ['advise:' + DIR]: NOW + DAY } }
+    );
+    return summarizeProfile(p, NOW).advise.length === 0;
+  }
+});
+
+/* 14. ignoreUntil 已到期且满 3 次 → 就医提醒恢复 */
+cases.push({
+  name: 'ignoreUntil 到期后恢复提醒',
+  run() {
+    const p = profileWith(
+      [entry(2 * DAY), entry(1 * DAY), entry(3600 * 1000)],
+      { ignoreUntil: { ['advise:' + DIR]: NOW - DAY } }
+    );
+    const s = summarizeProfile(p, NOW);
+    return s.advise.length === 1 && s.advise[0].dir === DIR;
+  }
+});
+
+/* 15. 旧 ignore:true 仍永久静默 */
+cases.push({
+  name: '旧 ignore:true 仍永久静默',
+  run() {
+    const p = profileWith(
+      [entry(2 * DAY), entry(1 * DAY), entry(3600 * 1000)],
+      { ignore: { ['advise:' + DIR]: true } }
+    );
+    return summarizeProfile(p, NOW).advise.length === 0;
+  }
+});
+
+/* 16. ignoreDays 常量为 7 */
+cases.push({
+  name: 'PROFILE_RULES.ignoreDays 为 7',
+  run() {
+    return PROFILE_RULES.ignoreDays === 7;
+  }
+});
+
 let passed = 0;
 const failures = [];
 cases.forEach(c => {
