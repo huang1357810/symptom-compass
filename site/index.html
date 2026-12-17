@@ -502,6 +502,14 @@
   .care-banner.advise p{color:var(--red-ink)}
   .care-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:var(--sp-4)}
   .care-actions .btn{padding:8px 16px; font-size:var(--fs-3)}
+  .care-mask{
+    position:fixed; inset:0; z-index:180; background:rgba(8,22,20,.58);
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  .care-mask.hidden{display:none}
+  .care-mask .care-banner{margin:0; width:100%; max-width:460px; max-height:86vh; overflow:auto; box-shadow:var(--sh-3)}
+  body.care-open{overflow:hidden}
+  @media print{ .care-mask{display:none !important} }
 
   .pwa-bar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 var(--sp-5); padding:16px; border:1px solid var(--teal-b); border-radius:var(--r-2); background:var(--teal-l)}
   .pwa-bar .pwa-text{flex:1; min-width:200px}
@@ -1106,7 +1114,7 @@
 
 <div class="wrap">
 
-<div class="care-banner hidden" id="careBanner" role="status" aria-live="polite"></div>
+<div class="care-mask hidden" id="careBanner" role="dialog" aria-modal="true" aria-labelledby="careTitle" aria-live="assertive"></div>
 
   <div class="pwa-bar hidden" id="pwaBar">
     <div class="pwa-text">
@@ -4879,31 +4887,40 @@ function renderCareBanner(now){
   const care = sum.care[0];
 
   if (!advise && !care){
-    box.className = 'care-banner hidden';
+    box.className = 'care-mask hidden';
     box.innerHTML = '';
+    if (document.body && document.body.classList) document.body.classList.remove('care-open');
     return;
   }
 
   if (advise){
-    box.className = 'care-banner advise fade';
     box.innerHTML =
-      '<h3>「' + esc(advise.name) + '」在 ' + PROFILE_RULES.days + ' 天内被查看了 ' + advise.count + ' 次</h3>' +
-      '<p>同一个方向反复出现，线上判断只能作参考。<b>建议去医院让医生当面看一下</b>，也可以把最近一次结果导出给医生。</p>' +
-      '<div class="care-actions">' +
-        '<button class="btn ghost" type="button" data-care="advise-ok">知道了</button>' +
-        '<button class="btn ghost" type="button" data-care="advise-never">这个方向不再提醒</button>' +
+      '<div class="care-banner advise fade" role="document">' +
+        '<h3 id="careTitle">「' + esc(advise.name) + '」在 ' + PROFILE_RULES.days + ' 天内被查看了 ' + advise.count + ' 次</h3>' +
+        '<p>同一个方向反复出现，线上判断只能作参考。<b>建议去医院让医生当面看一下</b>，也可以把最近一次结果导出给医生。</p>' +
+        '<div class="care-actions">' +
+          '<button class="btn primary" type="button" data-care="advise-ok">知道了</button>' +
+          '<button class="btn ghost" type="button" data-care="advise-never">这个方向不再提醒</button>' +
+        '</div>' +
       '</div>';
   } else {
-    box.className = 'care-banner fade';
     box.innerHTML =
-      '<h3>距上次查看「' + esc(care.name) + '」已经 ' + care.days + ' 天</h3>' +
-      '<p>这段时间没再查，希望已经在好转。如果症状还在，建议去医院复诊确认一下。</p>' +
-      '<div class="care-actions">' +
-        '<button class="btn ghost" type="button" data-care="care-ok">好多了</button>' +
-        '<button class="btn ghost" type="button" data-care="care-bad">还没好</button>' +
+      '<div class="care-banner fade" role="document">' +
+        '<h3 id="careTitle">距上次查看「' + esc(care.name) + '」已经 ' + care.days + ' 天</h3>' +
+        '<p>这段时间没再查，希望已经在好转。如果症状还在，建议去医院复诊确认一下。</p>' +
+        '<div class="care-actions">' +
+          '<button class="btn primary" type="button" data-care="care-ok">好多了</button>' +
+          '<button class="btn ghost" type="button" data-care="care-bad">还没好</button>' +
+        '</div>' +
       '</div>';
   }
 
+  box.className = 'care-mask';
+  if (document.body && document.body.classList) document.body.classList.add('care-open');
+  const primary = box.querySelector ? box.querySelector('[data-care]') : null;
+  if (primary && primary.focus) {
+    try { primary.focus({ preventScroll: true }); } catch (e) {}
+  }
   maybeNotify(advise, care);
 }
 
